@@ -1,0 +1,44 @@
+{
+  "name": "video-by-paker",
+  "version": "1.0.0",
+  "description": "Wideo by Paker — YouTube w oknie Paker",
+  "main": "main.js",
+  "author": "jkusa87-art",
+  "license": "GPL-3.0",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage",
+    "dist:win": "electron-builder --win dir"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.jkusa87art.video",
+    "productName": "Video by Paker",
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "icon.png",
+      "build/icon.png"
+    ],
+    "protocols": [
+      {
+        "name": "Wideo by Paker",
+        "schemes": ["paker-video"]
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "icon.png",
+      "category": "AudioVideo",
+      "artifactName": "Video-Linux.${ext}"
+    }
+  }
+}

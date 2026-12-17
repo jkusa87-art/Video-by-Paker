@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wideo by Paker</string>
+    <string name="no_app">Brak aplikacji, która otworzy ten adres</string>
+</resources>

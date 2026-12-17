@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Видео by Paker</string>
+    <string name="no_app">Нет приложения, которое откроет этот адрес</string>
+</resources>

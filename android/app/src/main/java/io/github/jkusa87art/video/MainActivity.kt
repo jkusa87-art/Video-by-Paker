@@ -1,0 +1,231 @@
+package io.github.jkusa87art.video
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
+import java.util.Locale
+
+/** Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
+ *  Filmy odtwarza oficjalny odtwarzacz YouTube. Logowanie Google odbywa się w przeglądarce, a token wraca
+ *  adresem paker-video://auth?… (tylko do tej aplikacji). */
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private var full: View? = null
+    private var fullCb: WebChromeClient.CustomViewCallback? = null
+    private var texts: Context? = null
+    private var pendingAuth: String? = null
+    private var loaded = false
+
+    private companion object {
+        const val BASE = "https://jkusa87-art.github.io/wideo/"
+        const val ASSETS = "appassets.androidplatform.net"
+        val OK_EXT = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#0F1420")
+        window.navigationBarColor = Color.parseColor("#0F1420")
+
+        root = FrameLayout(this)
+        web = WebView(this)
+        web.setBackgroundColor(Color.parseColor("#0F1420"))
+        root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.mediaPlaybackRequiresUserGesture = false
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        s.setSupportMultipleWindows(false)
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                if (request.url.host == ASSETS) loader.shouldInterceptRequest(request.url) else null
+
+            // w oknie zostaje tylko strona programu; YouTube i reszta – w aplikacji YouTube lub przeglądarce
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url.toString()
+                if (u.startsWith(BASE) || request.url.host == ASSETS) return false
+                if (!request.isForMainFrame) return false
+                openExternal(u)
+                return true
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith(BASE)) {
+                    loaded = true
+                    pendingAuth?.let { deliver(it) }
+                    pendingAuth = null
+                }
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame && request.url.toString().startsWith(BASE)) {
+                    view.loadUrl("https://$ASSETS/assets/offline.html")
+                }
+            }
+        }
+
+        web.webChromeClient = object : WebChromeClient() {
+            // pełny ekran odtwarzacza
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (full != null) { callback.onCustomViewHidden(); return }
+                full = view
+                fullCb = callback
+                root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                web.visibility = View.GONE
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                hideBars(true)
+            }
+
+            override fun onHideCustomView() {
+                full?.let { root.removeView(it) }
+                full = null
+                web.visibility = View.VISIBLE
+                fullCb?.onCustomViewHidden()
+                fullCb = null
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                hideBars(false)
+            }
+        }
+
+        web.addJavascriptInterface(Bridge(), "PakerAndroid")
+        pendingAuth = authFrom(intent)
+        if (savedInstanceState == null) web.loadUrl(BASE) else web.restoreState(savedInstanceState)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hideBars(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val c = window.insetsController ?: return
+            if (hide) {
+                c.hide(WindowInsets.Type.systemBars())
+                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else c.show(WindowInsets.Type.systemBars())
+        } else {
+            window.decorView.systemUiVisibility = if (hide)
+                (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+            else View.SYSTEM_UI_FLAG_VISIBLE
+        }
+    }
+
+    private fun authFrom(i: Intent?): String? {
+        val d = i?.data ?: return null
+        if (d.scheme != "paker-video" || d.host != "auth") return null
+        return d.encodedQuery
+    }
+
+    private fun deliver(q: String) {
+        val js = "window.PakerVideoAuth && window.PakerVideoAuth(" + org.json.JSONObject.quote(q) + ")"
+        web.evaluateJavascript(js, null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val q = authFrom(intent) ?: return
+        if (loaded) deliver(q) else pendingAuth = q
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            full != null -> web.webChromeClient?.onHideCustomView()
+            web.canGoBack() -> web.goBack()
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        web.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+    }
+
+    override fun onDestroy() {
+        web.removeJavascriptInterface("PakerAndroid")
+        web.destroy()
+        super.onDestroy()
+    }
+
+    private fun tr(id: Int): String = (texts ?: this).getString(id)
+
+    private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+
+    private fun openExternal(url: String) {
+        if (!OK_EXT.containsMatchIn(url)) return
+        runOnUiThread {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (e: ActivityNotFoundException) {
+                toast(tr(R.string.no_app))
+            }
+        }
+    }
+
+    /** Most JS → Android (window.PakerAndroid). */
+    inner class Bridge {
+        @JavascriptInterface
+        fun openUrl(url: String) = openExternal(url)
+
+        @JavascriptInterface
+        fun setLang(code: String) {
+            val cfg = Configuration(resources.configuration)
+            cfg.setLocale(Locale.forLanguageTag(code))
+            texts = createConfigurationContext(cfg)
+        }
+
+        @JavascriptInterface
+        fun copyText(text: String) {
+            runOnUiThread {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Wideo by Paker", text))
+            }
+        }
+
+        @JavascriptInterface
+        fun retry() {
+            runOnUiThread { web.loadUrl(BASE) }
+        }
+    }
+}

@@ -1,0 +1,62 @@
+// Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
+// (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
+// a token wraca do programu adresem paker-video://auth?…
+const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
+const path = require('path');
+
+const BASE = 'https://jkusa87-art.github.io/wideo/';
+const SCHEME = 'paker-video';
+let win = null, pending = null;
+
+const TITLES = { pl: 'Wideo by Paker', en: 'Video by Paker', de: 'Video by Paker', fr: 'Vidéo by Paker', es: 'Vídeo by Paker', it: 'Video by Paker', pt: 'Vídeo by Paker', nl: 'Video by Paker', cs: 'Video by Paker', sk: 'Video by Paker', uk: 'Відео by Paker', ru: 'Видео by Paker', tr: 'Video by Paker', zh: '视频 by Paker' };
+const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
+const OK_EXT = /^(https?:|mailto:)/i;
+
+function authFrom(argv) {
+  const u = (argv || []).find((a) => typeof a === 'string' && a.toLowerCase().startsWith(SCHEME + '://'));
+  if (!u) return null;
+  try { const p = new URL(u); return p.hostname === 'auth' ? p.search.slice(1) : null; } catch { return null; }
+}
+function deliver(q) {
+  if (!q) return;
+  if (!win) { pending = q; return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  const run = () => win.webContents.executeJavaScript('window.PakerVideoAuth && window.PakerVideoAuth(' + JSON.stringify(q) + ')').catch(() => {});
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', run); else run();
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
+    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
+  win.loadURL(BASE);
+  // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
+  win.webContents.setWindowOpenHandler(({ url }) => { if (OK_EXT.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.startsWith(BASE) || url.startsWith('file:')) return;
+    e.preventDefault(); if (OK_EXT.test(url)) shell.openExternal(url);
+  });
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+    if (isMain && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } });
+  });
+  win.webContents.on('did-finish-load', () => { if (pending) { const q = pending; pending = null; deliver(q); } });
+}
+
+Menu.setApplicationMenu(null);
+if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+else app.setAsDefaultProtocolClient(SCHEME);
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  pending = authFrom(process.argv);
+  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
+  ipcMain.handle('open-external', (e, url) => { if (typeof url === 'string' && OK_EXT.test(url)) shell.openExternal(url); });
+  ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
+  app.whenReady().then(createWindow);
+  app.on('window-all-closed', () => app.quit());
+}
