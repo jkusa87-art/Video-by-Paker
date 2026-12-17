@@ -1,0 +1,37 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+    namespace 'io.github.jkusa87art.video'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.jkusa87art.video'
+        minSdk 24
+        targetSdk 34
+        // wersja z tagu wydania (np. v1.0.0 -> 1.0.0 / 10000)
+        versionName((project.findProperty('verName') ?: '1.0.0') as String)
+        versionCode((project.findProperty('verCode') ?: '10000') as Integer)
+    }
+    // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
+    signingConfigs {
+        paker {
+            def ks = System.getenv('PAKER_KS_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('PAKER_KS_PASS')
+                keyAlias 'paker'
+                keyPassword System.getenv('PAKER_KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // bez sekretu: klucz testowy (APK da się zainstalować; docelowo klucz paker)
+            signingConfig System.getenv('PAKER_KS_FILE') ? signingConfigs.paker : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

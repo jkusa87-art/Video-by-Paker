@@ -1,0 +1,33 @@
+# Wideo by Paker
+
+**YouTube w oknie Paker** – na Windows, Androida, Linuksa i w przeglądarce: https://jkusa87-art.github.io/wideo/
+
+- filmy odtwarza **oficjalny odtwarzacz YouTube** (IFrame Player API), więc działają tak jak na YouTube – łącznie z reklamami, chyba że konto ma YouTube Premium,
+- wyszukiwanie, „Na czasie”, kanały i playlisty (YouTube Data API v3),
+- po zalogowaniu na konto Google (tylko odczyt): subskrypcje z najnowszymi filmami, własne playlisty i polubione filmy,
+- „Do obejrzenia” i historia zapisane tylko na urządzeniu,
+- wklejony link do filmu, playlisty albo kanału otwiera się od razu,
+- 14 języków, motyw jak w systemie / jasny / ciemny, okno bez przewijania (listy dzielone na strony).
+
+## Jak to działa
+
+Jedno źródło: interfejs jest stroną w repozytorium [jkusa87-art.github.io](https://github.com/jkusa87-art/jkusa87-art.github.io/tree/main/wideo)
+(folder `wideo/`). Program na Windows (`desktop/`, Electron) i aplikacja na Androida (`android/`, WebView) wczytują tę stronę,
+więc każda zmiana tam od razu działa wszędzie.
+
+Logowanie: strona Google (OAuth, zakres `youtube.readonly`) otwiera się w przeglądarce systemowej, a po zalogowaniu
+`wideo/auth.html` przekazuje token do programu adresem `paker-video://auth?…` (Windows: wpis w rejestrze z instalatora,
+Android: filtr intencji). Token żyje godzinę i nie opuszcza urządzenia.
+
+Klucze Google (`CLIENT_ID`, `API_KEY`) są w `wideo/config.js` na stronie.
+
+## Wydanie
+
+Wypchnięcie gałęzi `wydaj-vX.Y.Z` (albo znacznika `vX.Y.Z`) buduje `Video-Windows.exe`, `Video-Android.apk` i `Video-Linux.AppImage`
+i dołącza je do wydania.
+
+Licencja: GNU GPL v3. YouTube jest znakiem towarowym Google LLC.
+
+## Standard
+
+Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/STANDARD.md).

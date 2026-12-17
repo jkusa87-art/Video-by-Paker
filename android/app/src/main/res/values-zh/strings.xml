@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">视频 by Paker</string>
+    <string name="no_app">没有可以打开此地址的应用</string>
+</resources>
