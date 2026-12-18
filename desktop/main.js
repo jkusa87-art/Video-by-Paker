@@ -3,6 +3,8 @@
 // a token wraca do programu adresem paker-video://auth?…
 const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
 
 const BASE = 'https://jkusa87-art.github.io/wideo/';
 const SCHEME = 'paker-video';
@@ -56,6 +58,17 @@ else {
   app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
   ipcMain.handle('open-external', (e, url) => { if (typeof url === 'string' && OK_EXT.test(url)) shell.openExternal(url); });
+  ipcMain.handle('open-brave', (e, url) => {
+    if (typeof url !== 'string' || !url.startsWith(BASE)) return;
+    const env = process.env;
+    const cands = process.platform === 'win32'
+      ? [env.LOCALAPPDATA, env.PROGRAMFILES, env['PROGRAMFILES(X86)']].filter(Boolean).map((d) => path.join(d, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'))
+      : process.platform === 'darwin' ? ['/Applications/Brave Browser.app/Contents/MacOS/Brave Browser']
+        : ['/usr/bin/brave-browser', '/usr/bin/brave', '/snap/bin/brave', '/opt/brave.com/brave/brave-browser'];
+    const exe = cands.find((c) => { try { return fs.existsSync(c); } catch { return false; } });
+    if (!exe) { shell.openExternal(url); return; }
+    try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
+  });
   ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
   app.whenReady().then(createWindow);
   app.on('window-all-closed', () => app.quit());
