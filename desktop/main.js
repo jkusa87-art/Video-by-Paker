@@ -31,7 +31,11 @@ function deliver(q) {
 
 // Blokada reklam: silnik filtrów (listy EasyList/uBlock/AdGuard, w tym reguły kosmetyczne i skrypty dla YouTube).
 // Listy pobiera i odświeża sam silnik; ostatnia wersja jest zapisana w folderze danych programu, więc działa też bez sieci.
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
+function writeSettings(o) { try { fs.writeFileSync(settingsFile(), JSON.stringify(o)); } catch { /* brak zapisu */ } }
 async function startAdBlock() {
+  if (readSettings().adblock === false) return; // wyłączone w ustawieniach
   try {
     const { ElectronBlocker } = require('@ghostery/adblocker-electron');
     const file = path.join(app.getPath('userData'), 'adblock-engine.bin');
@@ -111,6 +115,8 @@ else {
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
   ipcMain.handle('open-site', (e, url, id) => { if (typeof url === 'string' && typeof id === 'string') openSite(url, id); });
+  ipcMain.handle('get-adblock', () => readSettings().adblock !== false);
+  ipcMain.handle('set-adblock', (e, on) => { const o = readSettings(); o.adblock = !!on; writeSettings(o); });
   ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
   app.whenReady().then(async () => {
     // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
