@@ -5,6 +5,7 @@
   [Warunkom korzystania z YouTube](https://www.youtube.com/t/terms) i [Polityce prywatności Google](https://policies.google.com/privacy).
 - Logowanie odbywa się na stronie Google. Program prosi tylko o dostęp do odczytu (`youtube.readonly`): subskrypcje, playlisty, polubione.
   Token jest zapisany na urządzeniu, wygasa po godzinie i można go unieważnić przyciskiem „Wyloguj się” albo na https://myaccount.google.com/permissions.
+- Blokada reklam w programie na komputer pobiera listy filtrów z serwerów silnika Ghostery Adblocker (cdn.ghostery.com) i zapisuje je w folderze danych programu; nie wysyła tam żadnych Twoich danych. Wersja na Androida ma wbudowany prosty filtr bez pobierania czegokolwiek.
 - Historia oglądania i lista „Do obejrzenia” są zapisane tylko na urządzeniu.
 - Pasek na dole pobiera listę innych programów Paker ze strony jkusa87-art.github.io (bez ciasteczek).
 
