@@ -1,7 +1,8 @@
 // Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
-const { app, BrowserWindow, shell, Menu, ipcMain, session } = require('electron');
+const electron = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, session } = electron;
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -112,7 +113,10 @@ else {
   ipcMain.handle('open-site', (e, url, id) => { if (typeof url === 'string' && typeof id === 'string') openSite(url, id); });
   ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
   app.whenReady().then(async () => {
+    // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
+    const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
     await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
+    if (widevine) await Promise.race([widevine, new Promise((r) => setTimeout(r, 15000))]);
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

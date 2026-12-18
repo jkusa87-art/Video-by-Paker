@@ -11,7 +11,7 @@
     "dist:win": "electron-builder --win dir"
   },
   "devDependencies": {
-    "electron": "^35.7.5",
+    "electron": "github:castlabs/electron-releases#v35.7.5+wvcus",
     "electron-builder": "^25.1.8"
   },
   "build": {
@@ -43,7 +43,9 @@
       "icon": "icon.png",
       "category": "AudioVideo",
       "artifactName": "Video-Linux.${ext}"
-    }
+    },
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "35.7.5"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3"
