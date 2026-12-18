@@ -47,3 +47,4 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 - Po zakończeniu filmu z listy odtwarza się następny (można wyłączyć w ustawieniach). Skróty: spacja/K, strzałki lub J/L, F, M, N, `/`.
 - „Prześlij na telewizor”: na Androidzie otwiera film w aplikacji YouTube (przycisk Cast) lub systemowe odbicie ekranu; na komputerze – Brave/YouTube. Własnego Cast w odtwarzaczu nie ma, bo YouTube na to nie pozwala.
 - Timer snu, wybór prędkości odtwarzania, napisy domyślnie włączone, ukrywanie obejrzanych filmów i Shortsów w subskrypcjach, język wyników wyszukiwania oraz kopia zapasowa list (kopiuj/wklej) do przeniesienia na inne urządzenie.
+- Kolejka odtwarzania (przycisk na miniaturze i pod filmem; po zakończeniu filmu gra następny z kolejki) oraz foldery kanałów w subskrypcjach (filtr najnowszych filmów po folderze).
