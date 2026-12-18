@@ -37,3 +37,9 @@ Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z list
 
 ## Serwisy
 Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Serwisy z DRM mogą się nie odtwarzać w oknie programu (zwykły Electron i część WebView nie mają pełnego Widevine); do tego służy przycisk ↗ (przeglądarka systemowa) albo oficjalna aplikacja serwisu.
+
+## Wygoda
+
+- Strona główna z kategoriami (muzyka, gry, wiadomości, nauka i technika, sport, rozrywka) działa bez logowania.
+- Wznawianie od miejsca, w którym skończyłeś oglądać (zapis tylko na tym urządzeniu) i pasek postępu na miniaturach.
+- Ustawienia (zębatka): język, blokada reklam (komputer), czyszczenie historii, listy „Do obejrzenia” i zapamiętanych miejsc.
