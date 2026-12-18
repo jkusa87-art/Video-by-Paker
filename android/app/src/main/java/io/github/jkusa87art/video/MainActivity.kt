@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         fun openUrl(url: String) = openExternal(url)
 
         @JavascriptInterface
-        fun openInBrave(url: String) = openInBrave(url)
+        fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
 
         @JavascriptInterface
         fun setLang(code: String) {
