@@ -242,6 +242,12 @@ class MainActivity : Activity() {
         fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
 
         @JavascriptInterface
+        fun openSite(url: String, id: String) {
+            if (!SiteActivity.allowed(url)) return
+            runOnUiThread { startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url)) }
+        }
+
+        @JavascriptInterface
         fun setLang(code: String) {
             val cfg = Configuration(resources.configuration)
             cfg.setLocale(Locale.forLanguageTag(code))

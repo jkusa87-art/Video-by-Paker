@@ -43,6 +43,31 @@ async function startAdBlock() {
   } catch (e) { /* program działa też bez blokady */ }
 }
 
+// Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
+const SITE_HOSTS = ['twitch.tv', 'vimeo.com', 'dailymotion.com', 'sepiasearch.org', 'archive.org', 'tvp.pl', 'cda.pl', 'player.pl', 'netflix.com', 'hbomax.com', 'disneyplus.com', 'primevideo.com'];
+const siteWins = new Map();
+function siteAllowed(u) {
+  try { const p = new URL(u); return p.protocol === 'https:' && SITE_HOSTS.some((h) => p.hostname === h || p.hostname.endsWith('.' + h)); } catch { return false; }
+}
+function openSite(url, id) {
+  if (!siteAllowed(url) || !/^[a-z]{2,20}$/.test(id)) return;
+  const old = siteWins.get(id);
+  if (old && !old.isDestroyed()) { if (old.isMinimized()) old.restore(); old.focus(); return; }
+  const w = new BrowserWindow({
+    width: 1200, height: 760, minWidth: 600, minHeight: 420, backgroundColor: '#0f1420', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.png'),
+    webPreferences: { partition: 'persist:site-' + id, contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  w.webContents.setUserAgent(w.webContents.getUserAgent().replace(/\s?Electron\/\S+/, '').replace(/\s?video-by-paker\/\S+/i, ''));
+  w.webContents.setWindowOpenHandler(({ url: u }) => (/^https:/i.test(u) ? { action: 'allow' } : { action: 'deny' }));
+  w.webContents.on('before-input-event', (e, input) => {
+    if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft' && w.webContents.navigationHistory.canGoBack()) { w.webContents.navigationHistory.goBack(); e.preventDefault(); }
+  });
+  w.on('closed', () => siteWins.delete(id));
+  siteWins.set(id, w);
+  w.loadURL(url);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
@@ -84,6 +109,7 @@ else {
     if (!exe) { shell.openExternal(url); return; }
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
+  ipcMain.handle('open-site', (e, url, id) => { if (typeof url === 'string' && typeof id === 'string') openSite(url, id); });
   ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
   app.whenReady().then(async () => {
     await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
