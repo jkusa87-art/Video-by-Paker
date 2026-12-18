@@ -8,10 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.app.PictureInPictureParams
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -179,9 +181,38 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Obraz w obrazie: film gra dalej w małym oknie nad innymi aplikacjami. */
+    private var watching = false
+    private var inPip = false
+
+    private fun enterPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || inPip) return
+        try {
+            val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+            inPip = true
+            enterPictureInPictureMode(params)
+        } catch (e: Exception) { inPip = false }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (watching && full == null) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        web.evaluateJavascript("window.onPip&&window.onPip($isInPictureInPictureMode)", null)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        web.onPause() // zamknięcie okna obrazu w obrazie zatrzymuje film
+    }
+
     override fun onPause() {
         super.onPause()
-        web.onPause()
+        if (!inPip) web.onPause()
     }
 
     override fun onResume() {
@@ -263,6 +294,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
+
+        @JavascriptInterface
+        fun enterPip() { runOnUiThread { this@MainActivity.enterPip() } }
+
+        @JavascriptInterface
+        fun setWatching(on: Boolean) { watching = on }
 
         @JavascriptInterface
         fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
