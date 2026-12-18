@@ -37,3 +37,6 @@ Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z list
 
 ## Serwisy
 Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Serwisy z DRM mogą się nie odtwarzać w oknie programu (zwykły Electron i część WebView nie mają pełnego Widevine); do tego służy przycisk ↗ (przeglądarka systemowa) albo oficjalna aplikacja serwisu.
+- Filtry wyszukiwania (rodzaj, czas trwania, data) i podpowiedzi z historii wyszukiwań.
+- Po zakończeniu filmu z listy odtwarza się następny (można wyłączyć w ustawieniach). Skróty: spacja/K, strzałki lub J/L, F, M, N, `/`.
+- „Prześlij na telewizor”: na Androidzie otwiera film w aplikacji YouTube (przycisk Cast) lub systemowe odbicie ekranu; na komputerze – Brave/YouTube. Własnego Cast w odtwarzaczu nie ma, bo YouTube na to nie pozwala.
