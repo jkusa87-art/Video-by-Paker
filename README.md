@@ -31,3 +31,6 @@ Licencja: GNU GPL v3. YouTube jest znakiem towarowym Google LLC.
 ## Standard
 
 Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/STANDARD.md).
+
+## Blokada reklam
+Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z listami EasyList/uBlock), który działa w oknie programu razem z odtwarzaczem YouTube. Wersja na Androida ma prosty filtr żądań reklamowych. Skuteczność zależy od YouTube, który zmienia swój kod, więc listy trzeba odświeżać (komputer robi to sam).

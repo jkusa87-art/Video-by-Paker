@@ -43,6 +43,11 @@ class MainActivity : Activity() {
 
     private companion object {
         const val BASE = "https://jkusa87-art.github.io/wideo/"
+        private val AD_HOSTS = listOf(
+            "doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com",
+            "imasdk.googleapis.com", "2mdn.net", "moatads.com", "adnxs.com", "adsrvr.org",
+        )
+        private val AD_PATHS = listOf("/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_", "/youtubei/v1/player/ad_break")
         const val ASSETS = "appassets.androidplatform.net"
         val OK_EXT = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
     }
@@ -72,7 +77,9 @@ class MainActivity : Activity() {
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                if (request.url.host == ASSETS) loader.shouldInterceptRequest(request.url) else null
+                if (request.url.host == ASSETS) loader.shouldInterceptRequest(request.url)
+                else if (isAd(request.url)) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                else null
 
             // w oknie zostaje tylko strona programu; YouTube i reszta – w aplikacji YouTube lub przeglądarce
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -201,6 +208,17 @@ class MainActivity : Activity() {
                 toast(tr(R.string.no_app))
             }
         }
+    }
+
+    /** Prosty filtr reklam: znane serwery reklamowe i adresy żądań reklamowych odtwarzacza YouTube. */
+    private fun isAd(u: Uri): Boolean {
+        val host = u.host?.lowercase() ?: return false
+        if (AD_HOSTS.any { host == it || host.endsWith(".$it") }) return true
+        if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+            val path = u.path ?: ""
+            return AD_PATHS.any { path.contains(it) }
+        }
+        return false
     }
 
     private fun openInBrave(url: String) {

@@ -1,7 +1,7 @@
 // Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
-const { app, BrowserWindow, shell, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -26,6 +26,21 @@ function deliver(q) {
   win.show(); win.focus();
   const run = () => win.webContents.executeJavaScript('window.PakerVideoAuth && window.PakerVideoAuth(' + JSON.stringify(q) + ')').catch(() => {});
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', run); else run();
+}
+
+// Blokada reklam: silnik filtrów (listy EasyList/uBlock/AdGuard, w tym reguły kosmetyczne i skrypty dla YouTube).
+// Listy pobiera i odświeża sam silnik; ostatnia wersja jest zapisana w folderze danych programu, więc działa też bez sieci.
+async function startAdBlock() {
+  try {
+    const { ElectronBlocker } = require('@ghostery/adblocker-electron');
+    const file = path.join(app.getPath('userData'), 'adblock-engine.bin');
+    const blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch, {
+      path: file,
+      read: (f) => fs.promises.readFile(f),
+      write: (f, data) => fs.promises.writeFile(f, data),
+    });
+    blocker.enableBlockingInSession(session.defaultSession);
+  } catch (e) { /* program działa też bez blokady */ }
 }
 
 function createWindow() {
@@ -70,6 +85,9 @@ else {
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
   ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(async () => {
+    await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
+    createWindow();
+  });
   app.on('window-all-closed', () => app.quit());
 }
