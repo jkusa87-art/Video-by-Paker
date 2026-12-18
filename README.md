@@ -43,3 +43,6 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 - Strona główna z kategoriami (muzyka, gry, wiadomości, nauka i technika, sport, rozrywka) działa bez logowania.
 - Wznawianie od miejsca, w którym skończyłeś oglądać (zapis tylko na tym urządzeniu) i pasek postępu na miniaturach.
 - Ustawienia (zębatka): język, blokada reklam (komputer), czyszczenie historii, listy „Do obejrzenia” i zapamiętanych miejsc.
+- Filtry wyszukiwania (rodzaj, czas trwania, data) i podpowiedzi z historii wyszukiwań.
+- Po zakończeniu filmu z listy odtwarza się następny (można wyłączyć w ustawieniach). Skróty: spacja/K, strzałki lub J/L, F, M, N, `/`.
+- „Prześlij na telewizor”: na Androidzie otwiera film w aplikacji YouTube (przycisk Cast) lub systemowe odbicie ekranu; na komputerze – Brave/YouTube. Własnego Cast w odtwarzaczu nie ma, bo YouTube na to nie pozwala.
