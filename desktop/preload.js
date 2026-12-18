@@ -2,5 +2,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('paker', {
   openExternal: (url) => ipcRenderer.invoke('open-external', String(url)),
+  openInBrave: (url) => ipcRenderer.invoke('open-brave', String(url)),
   retry: () => ipcRenderer.invoke('retry'),
 });

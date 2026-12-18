@@ -203,10 +203,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openInBrave(url: String) {
+        if (!url.startsWith(BASE)) return
+        runOnUiThread {
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+            try {
+                startActivity(Intent(view).setPackage("com.brave.browser"))
+            } catch (e: ActivityNotFoundException) {
+                openExternal(url)
+            }
+        }
+    }
+
     /** Most JS → Android (window.PakerAndroid). */
     inner class Bridge {
         @JavascriptInterface
         fun openUrl(url: String) = openExternal(url)
+
+        @JavascriptInterface
+        fun openInBrave(url: String) = openInBrave(url)
 
         @JavascriptInterface
         fun setLang(code: String) {
