@@ -233,6 +233,29 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Film w oficjalnej aplikacji YouTube – tam jest przycisk Cast (Chromecast). */
+    private fun openYouTubeApp(id: String) {
+        if (!Regex("^[\\w-]{11}$").matches(id)) return
+        runOnUiThread {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$id")).setPackage("com.google.android.youtube"))
+            } catch (e: ActivityNotFoundException) {
+                openExternal("https://www.youtube.com/watch?v=$id")
+            }
+        }
+    }
+
+    /** Systemowe „Prześlij ekran” (odbicie ekranu na telewizor z Chromecastem). */
+    private fun openCastSettings() {
+        runOnUiThread {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_CAST_SETTINGS))
+            } catch (e: Exception) {
+                try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (e2: Exception) { /* brak */ }
+            }
+        }
+    }
+
     /** Most JS → Android (window.PakerAndroid). */
     inner class Bridge {
         @JavascriptInterface
@@ -240,6 +263,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
+
+        @JavascriptInterface
+        fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
+
+        @JavascriptInterface
+        fun openCastSettings() = this@MainActivity.openCastSettings()
 
         @JavascriptInterface
         fun openSite(url: String, id: String) {
