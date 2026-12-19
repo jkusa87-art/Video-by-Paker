@@ -20,6 +20,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "skip-ads.js",
       "offline.html",
       "icon.png",
       "build/icon.png"
