@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Wideo by Paker"
 !define EXE "Video by Paker.exe"
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.11.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
@@ -334,14 +334,9 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Видео by Paker.lnk"
   Delete "$SMPROGRAMS\Відео by Paker.lnk"
   Delete "$SMPROGRAMS\视频 by Paker.lnk"
-  ${un.GetFileName} "$INSTDIR" $0
-  ${If} $0 == "Video by Paker"
-    RMDir /r "$INSTDIR"
-  ${Else}
-    Delete "$INSTDIR\${EXE}"
-    Delete "$INSTDIR\Odinstaluj.exe"
-    RMDir "$INSTDIR"
-  ${EndIf}
+  !include "uninstall-files.nsh"
+  Delete "$INSTDIR\Odinstaluj.exe"
+  RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNINSTKEY}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd

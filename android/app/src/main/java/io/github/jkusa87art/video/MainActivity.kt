@@ -20,7 +20,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -30,13 +29,16 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
 /** Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
  *  Filmy odtwarza oficjalny odtwarzacz YouTube. Logowanie Google odbywa się w przeglądarce, a token wraca
- *  adresem paker-video://auth?… (tylko do tej aplikacji). */
+ *  adresem paker-video://auth?…; dopasowanie do aktywnego logowania jest wymagane. */
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
@@ -44,7 +46,11 @@ class MainActivity : Activity() {
     private var full: View? = null
     private var fullCb: WebChromeClient.CustomViewCallback? = null
     private var texts: Context? = null
-    private var pendingAuth: String? = null
+    private var pendingAuth: Pair<String, Long>? = null
+    private var attempt: SecurityPolicy.Attempt? = null
+    private var pageGeneration = 0
+    private var bridgeEnabled = false
+    private val posts = java.util.concurrent.atomic.AtomicInteger(0)
     private var loaded = false
 
     private companion object {
@@ -55,7 +61,7 @@ class MainActivity : Activity() {
         )
         private val AD_PATHS = listOf("/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_", "/youtubei/v1/player/ad_break")
         const val ASSETS = "appassets.androidplatform.net"
-        val OK_EXT = Regex("^(https?|mailto):", RegexOption.IGNORE_CASE)
+
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,34 +86,45 @@ class MainActivity : Activity() {
         s.allowFileAccess = false
         s.allowContentAccess = false
         s.setSupportMultipleWindows(false)
+        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                if (request.url.host == ASSETS) loader.shouldInterceptRequest(request.url)
+                if (request.url.scheme == "https" && request.url.host == ASSETS && request.url.path?.startsWith("/assets/") == true) loader.shouldInterceptRequest(request.url)
                 else if (isAd(request.url)) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 else null
 
             // w oknie zostaje tylko strona programu; YouTube i reszta – w aplikacji YouTube lub przeglądarce
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url.toString()
-                if (u.startsWith(BASE) || request.url.host == ASSETS) return false
                 if (!request.isForMainFrame) return false
-                openExternal(u)
+                if (SecurityPolicy.main(u)) return false
+                if (request.hasGesture() && SecurityPolicy.https(u) != null) openExternal(u)
                 return true
             }
 
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                loaded = false; pageGeneration++
+                if (!SecurityPolicy.main(url) && url != "https://$ASSETS/assets/offline.html") {
+                    view.stopLoading(); view.loadUrl("https://$ASSETS/assets/offline.html")
+                }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
-                if (url.startsWith(BASE)) {
+                if (SecurityPolicy.main(url) && SecurityPolicy.main(view.url)) {
                     loaded = true
-                    pendingAuth?.let { deliver(it) }
-                    pendingAuth = null
+                    val p = pendingAuth; pendingAuth = null
+                    if (p != null && System.currentTimeMillis() - p.second <= SecurityPolicy.TTL) deliver(p.first)
                 }
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame && request.url.toString().startsWith(BASE)) {
+                if (request.isForMainFrame && SecurityPolicy.main(request.url.toString())) {
                     view.loadUrl("https://$ASSETS/assets/offline.html")
                 }
+            }
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (request.isForMainFrame && SecurityPolicy.main(request.url.toString())) view.loadUrl("https://$ASSETS/assets/offline.html")
             }
         }
 
@@ -134,9 +151,9 @@ class MainActivity : Activity() {
             }
         }
 
-        web.addJavascriptInterface(Bridge(), "PakerAndroid")
-        pendingAuth = authFrom(intent)
-        if (savedInstanceState == null) web.loadUrl(BASE) else web.restoreState(savedInstanceState)
+        installBridge()
+        // Process recreation cannot prove a live sign-in attempt; start fresh.
+        web.loadUrl(BASE)
     }
 
     @Suppress("DEPRECATION")
@@ -154,21 +171,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun authFrom(i: Intent?): String? {
-        val d = i?.data ?: return null
-        if (d.scheme != "paker-video" || d.host != "auth") return null
-        return d.encodedQuery
-    }
-
     private fun deliver(q: String) {
-        val js = "window.PakerVideoAuth && window.PakerVideoAuth(" + org.json.JSONObject.quote(q) + ")"
+        if (!loaded || !SecurityPolicy.main(web.url) || isDestroyed) return
+        val js = "window.PakerVideoAuth && window.PakerVideoAuth(" + JSONObject.quote(q) + ")"
         web.evaluateJavascript(js, null)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val q = authFrom(intent) ?: return
-        if (loaded) deliver(q) else pendingAuth = q
+        val q = SecurityPolicy.callback(intent.data, attempt) ?: return
+        attempt = null
+        if (loaded && SecurityPolicy.main(web.url)) deliver(q) else pendingAuth = Pair(q, System.currentTimeMillis())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -246,7 +259,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        web.removeJavascriptInterface("PakerAndroid")
+        if (bridgeEnabled) WebViewCompat.removeWebMessageListener(web, "PakerNative")
+        attempt = null; pendingAuth = null; pageGeneration++
         web.destroy()
         super.onDestroy()
     }
@@ -256,8 +270,12 @@ class MainActivity : Activity() {
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
     private fun openExternal(url: String) {
-        if (!OK_EXT.containsMatchIn(url)) return
+        val target = SecurityPolicy.https(url) ?: return
         runOnUiThread {
+            if (target.host == "accounts.google.com" && target.path == "/o/oauth2/v2/auth") {
+                val next = SecurityPolicy.start(url) ?: return@runOnUiThread
+                attempt = next; pendingAuth = null
+            }
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
             } catch (e: ActivityNotFoundException) {
@@ -278,7 +296,7 @@ class MainActivity : Activity() {
     }
 
     private fun openInBrave(url: String) {
-        if (!url.startsWith(BASE)) return
+        if (!SecurityPolicy.main(url)) return
         runOnUiThread {
             val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
             try {
@@ -312,51 +330,87 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun installBridge() {
+        // Older system WebViews fall back to the ordinary web version instead of exposing an unsafe legacy bridge.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val bridge = Bridge()
+        val rules = setOf(SecurityPolicy.ORIGIN)
+        WebViewCompat.addWebMessageListener(web, "PakerNative", rules) { _, message, origin, mainFrame, _ ->
+            if (!mainFrame || origin.toString().trimEnd('/') != SecurityPolicy.ORIGIN || !SecurityPolicy.main(web.url)) return@addWebMessageListener
+            val data = message.data ?: return@addWebMessageListener
+            if (data.length > 32768) return@addWebMessageListener
+            try {
+                val o = JSONObject(data); val args = o.optJSONArray("args") ?: return@addWebMessageListener
+                when (o.optString("method")) {
+                    "openUrl" -> bridge.openUrl(args.getString(0))
+                    "openInBrave" -> bridge.openInBrave(args.getString(0))
+                    "enterPip" -> bridge.enterPip()
+                    "setWatching" -> bridge.setWatching(args.getBoolean(0))
+                    "openYouTubeApp" -> bridge.openYouTubeApp(args.getString(0))
+                    "openCastSettings" -> bridge.openCastSettings()
+                    "openSite" -> bridge.openSite(args.getString(0), args.getString(1))
+                    "setLang" -> bridge.setLang(args.getString(0))
+                    "postForm" -> bridge.postForm(args.getString(0), args.getString(1), args.getString(2))
+                    "copyText" -> bridge.copyText(args.getString(0))
+                    "retry" -> bridge.retry()
+                }
+            } catch (_: Exception) { /* invalid message */ }
+        }
+        val script = """
+            (() => {
+              if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
+              const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
+              const api = {isTv: () => ${isTv()}};
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry']) api[m] = (...args) => call(m,...args);
+              Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
+            })();
+        """.trimIndent()
+        WebViewCompat.addDocumentStartJavaScript(web, script, rules)
+        bridgeEnabled = true
+    }
+
     /** Most JS → Android (window.PakerAndroid). */
-    inner class Bridge {
-        @JavascriptInterface
+    private inner class Bridge {
         fun openUrl(url: String) = openExternal(url)
 
-        @JavascriptInterface
         fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
 
-        @JavascriptInterface
         fun isTv(): Boolean = this@MainActivity.isTv()
 
-        @JavascriptInterface
         fun enterPip() { runOnUiThread { this@MainActivity.enterPip() } }
 
-        @JavascriptInterface
         fun setWatching(on: Boolean) { watching = on }
 
-        @JavascriptInterface
         fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
 
-        @JavascriptInterface
         fun openCastSettings() = this@MainActivity.openCastSettings()
 
-        @JavascriptInterface
         fun openSite(url: String, id: String) {
-            if (!SiteActivity.allowed(url)) return
-            runOnUiThread { startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url)) }
+            if (!SecurityPolicy.site(url, id)) return
+            runOnUiThread { startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", id)) }
         }
 
-        @JavascriptInterface
         fun setLang(code: String) {
+            if (!Regex("[a-z]{2}").matches(code)) return
             val cfg = Configuration(resources.configuration)
             cfg.setLocale(Locale.forLanguageTag(code))
             texts = createConfigurationContext(cfg)
         }
 
         /** Żądanie POST (formularz) do Google – logowanie kodem na telewizorze; odpowiedź wraca do window.onNativePost. */
-        @JavascriptInterface
         fun postForm(id: String, url: String, body: String) {
-            if (!url.startsWith("https://oauth2.googleapis.com/")) return
+            if (!SecurityPolicy.tokenEndpoint(url) || !Regex("[0-9a-f]{32}").matches(id) || body.length > 16384) return
+            if (posts.incrementAndGet() > 4) { posts.decrementAndGet(); return }
+            val gen = pageGeneration
             Thread {
                 var code = 0
                 var text = ""
+                var connection: HttpURLConnection? = null
                 try {
                     val c = URL(url).openConnection() as HttpURLConnection
+                    connection = c
+                    c.instanceFollowRedirects = false
                     c.requestMethod = "POST"
                     c.doOutput = true
                     c.connectTimeout = 15000
@@ -365,16 +419,19 @@ class MainActivity : Activity() {
                     c.outputStream.use { it.write(body.toByteArray()) }
                     code = c.responseCode
                     val st = if (code in 200..299) c.inputStream else c.errorStream
-                    text = st?.bufferedReader()?.use { it.readText() } ?: ""
+                    text = st?.use { input ->
+                        val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(4096)
+                        while (true) { val n = input.read(buf); if (n < 0) break; if (out.size() + n > 65536) throw java.io.IOException("response too large"); out.write(buf, 0, n) }
+                        out.toString("UTF-8")
+                    } ?: ""
                 } catch (e: Exception) {
                     code = 0
-                }
+                } finally { connection?.disconnect(); posts.decrementAndGet() }
                 val js = "window.onNativePost&&window.onNativePost(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(text) + ")"
-                runOnUiThread { web.evaluateJavascript(js, null) }
+                runOnUiThread { if (!isDestroyed && gen == pageGeneration && SecurityPolicy.main(web.url)) web.evaluateJavascript(js, null) }
             }.start()
         }
 
-        @JavascriptInterface
         fun copyText(text: String) {
             runOnUiThread {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -382,7 +439,6 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface
         fun retry() {
             runOnUiThread { web.loadUrl(BASE) }
         }
