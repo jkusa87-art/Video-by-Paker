@@ -52,3 +52,6 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 - Blokada reklam (Windows/Linux) korzysta z tych samych list co uBlock Origin i Brave, w tym z najświeższych poprawek na reklamy YouTube; listy odświeżają się co 12 godzin. Włączysz ją i wyłączysz w ustawieniach (⚙).
 - Serwisy mają ikony pobierane na żywo z ich własnych stron (nic nie jest zapisane w programie); gdy się nie wczytają, widać literę.
 - Android TV: ikona w menu telewizora, obsługa pilotem (strzałki, OK, wstecz, klawisze multimedialne), wyraźne zaznaczenie. Na telewizorze logujesz się kodem: telewizor pokazuje kod, a Ty wpisujesz go na telefonie lub komputerze na google.com/device.
+
+### Wydania i bezpieczeństwo
+Workflow `Build and verify Video` buduje trzy platformy przed publikacją. APK musi zachować identyfikator, podpis poprzedniego wydania i rosnący versionCode. Plik `SHA256SUMS.txt` pozwala sprawdzić pobranie. Testy lokalne: `node desktop/test-security.cjs` i `node desktop/test-ads.cjs`. Na aktualnym Android System WebView dostęp do funkcji natywnych jest ograniczony do głównej strony aplikacji; niektóre logowania zewnętrznych usług mogą wymagać przeglądarki.

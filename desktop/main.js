@@ -7,26 +7,40 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 
-const BASE = 'https://jkusa87-art.github.io/wideo/';
+const S = require('./security');
+const { pathToFileURL } = require('url');
+const BASE = S.BASE;
 const SCHEME = 'paker-video';
-let win = null, pending = null;
+const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
+let win = null, attempt = null, pending = null;
+const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
+const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
+const retryTrusted = e => trusted(e) || (win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
 
 const TITLES = { pl: 'Wideo by Paker', en: 'Video by Paker', de: 'Video by Paker', fr: 'Vidéo by Paker', es: 'Vídeo by Paker', it: 'Video by Paker', pt: 'Vídeo by Paker', nl: 'Video by Paker', cs: 'Video by Paker', sk: 'Video by Paker', uk: 'Відео by Paker', ru: 'Видео by Paker', tr: 'Video by Paker', zh: '视频 by Paker' };
 const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
-const OK_EXT = /^(https?:|mailto:)/i;
-
+function external(value) {
+  const u = S.httpsUrl(value); if (!u) return false;
+  if (u.origin === 'https://accounts.google.com' && u.pathname === '/o/oauth2/v2/auth') {
+    const next = S.authStart(value); if (!next) return false;
+    attempt = next; pending = null;
+  }
+  shell.openExternal(u.href).catch(() => { if (attempt && S.authStart(value)?.state === attempt.state) attempt = null; });
+  return true;
+}
 function authFrom(argv) {
-  const u = (argv || []).find((a) => typeof a === 'string' && a.toLowerCase().startsWith(SCHEME + '://'));
-  if (!u) return null;
-  try { const p = new URL(u); return p.hostname === 'auth' ? p.search.slice(1) : null; } catch { return null; }
+  const url = (argv || []).find(a => typeof a === 'string' && a.startsWith(SCHEME + '://'));
+  const q = S.authCallback(url, attempt);
+  if (!q) return null;
+  attempt = null; // consume before delivery; duplicate/unsolicited callbacks cannot sign in
+  return q;
 }
 function deliver(q) {
-  if (!q) return;
-  if (!win) { pending = q; return; }
+  if (!q || !win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
-  const run = () => win.webContents.executeJavaScript('window.PakerVideoAuth && window.PakerVideoAuth(' + JSON.stringify(q) + ')').catch(() => {});
-  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', run); else run();
+  if (!S.mainPage(win.webContents.getURL()) || win.webContents.isLoading()) { pending = {q, at:Date.now()}; return; }
+  win.webContents.send('auth', q);
 }
 
 // Blokada reklam: silnik filtrów (listy EasyList/uBlock/AdGuard, w tym reguły kosmetyczne i skrypty dla YouTube).
@@ -99,13 +113,9 @@ async function startAdBlock() {
 }
 
 // Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
-const SITE_HOSTS = ['twitch.tv', 'vimeo.com', 'dailymotion.com', 'sepiasearch.org', 'archive.org', 'tvp.pl', 'cda.pl', 'player.pl', 'netflix.com', 'hbomax.com', 'disneyplus.com', 'primevideo.com'];
 const siteWins = new Map();
-function siteAllowed(u) {
-  try { const p = new URL(u); return p.protocol === 'https:' && SITE_HOSTS.some((h) => p.hostname === h || p.hostname.endsWith('.' + h)); } catch { return false; }
-}
 function openSite(url, id) {
-  if (!siteAllowed(url) || !/^[a-z]{2,20}$/.test(id)) return;
+  if (!S.siteAllowed(url, id)) return;
   const old = siteWins.get(id);
   if (old && !old.isDestroyed()) { if (old.isMinimized()) old.restore(); old.focus(); return; }
   const w = new BrowserWindow({
@@ -114,14 +124,24 @@ function openSite(url, id) {
     webPreferences: { partition: 'persist:site-' + id, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   w.webContents.setUserAgent(w.webContents.getUserAgent().replace(/\s?Electron\/\S+/, '').replace(/\s?video-by-paker\/\S+/i, ''));
-  w.webContents.setWindowOpenHandler(({ url: u }) => (/^https:/i.test(u) ? { action: 'allow' } : { action: 'deny' }));
+  w.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (S.siteAllowed(u, id)) { w.loadURL(u).catch(() => {}); }
+    else if (S.httpsUrl(u)) shell.openExternal(u).catch(() => {});
+    return { action: 'deny' };
+  });
+  const blockOther = (e, u) => { if (!S.siteAllowed(u, id)) e.preventDefault(); };
+  w.webContents.on('will-navigate', blockOther);
+  w.webContents.on('will-redirect', (e, u, _inPlace, isMainFrame) => { if (isMainFrame) blockOther(e, u); });
+  const ses = w.webContents.session;
+  ses.setPermissionRequestHandler((wc, permission, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
   w.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft' && w.webContents.navigationHistory.canGoBack()) { w.webContents.navigationHistory.goBack(); e.preventDefault(); }
   });
   w.on('closed', () => siteWins.delete(id));
   siteWins.set(id, w);
   filterSite(w.webContents.session);
-  w.loadURL(url);
+  w.loadURL(url).catch(() => {});
 }
 
 function createWindow() {
@@ -131,17 +151,21 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
-  win.loadURL(BASE);
+  win.loadURL(BASE).catch(() => {});
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
-  win.webContents.setWindowOpenHandler(({ url }) => { if (OK_EXT.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (S.mainPage(win.webContents.getURL())) external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith(BASE) || url.startsWith('file:')) return;
-    e.preventDefault(); if (OK_EXT.test(url)) shell.openExternal(url);
+    if (S.mainPage(url)) return;
+    e.preventDefault();
   });
+  win.webContents.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (isMainFrame && !S.mainPage(url)) e.preventDefault(); });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
-    if (isMain && code !== -3) win.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } });
+    if (isMain && code !== -3 && S.mainPage(url)) win.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
   });
-  win.webContents.on('did-finish-load', () => { if (pending) { const q = pending; pending = null; deliver(q); } });
+  win.webContents.on('did-finish-load', () => {
+    if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
+  });
+  win.on('closed', () => { win = null; attempt = null; pending = null; });
 }
 
 Menu.setApplicationMenu(null);
@@ -150,12 +174,12 @@ else app.setAsDefaultProtocolClient(SCHEME);
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  pending = authFrom(process.argv);
+  // A cold-start callback has no live authorization attempt and is ignored.
   app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
-  ipcMain.handle('open-external', (e, url) => { if (typeof url === 'string' && OK_EXT.test(url)) shell.openExternal(url); });
+  ipcMain.handle('open-external', (e, url) => trusted(e) && external(url));
   ipcMain.handle('open-brave', (e, url) => {
-    if (typeof url !== 'string' || !url.startsWith(BASE)) return;
+    if (!trusted(e) || !S.mainPage(url)) return;
     const env = process.env;
     const cands = process.platform === 'win32'
       ? [env.LOCALAPPDATA, env.PROGRAMFILES, env['PROGRAMFILES(X86)']].filter(Boolean).map((d) => path.join(d, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'))
@@ -165,15 +189,17 @@ else {
     if (!exe) { shell.openExternal(url); return; }
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
-  ipcMain.handle('open-site', (e, url, id) => { if (typeof url === 'string' && typeof id === 'string') openSite(url, id); });
-  ipcMain.handle('get-adblock', () => readSettings().adblock !== false);
-  ipcMain.handle('set-adblock', (e, on) => { const o = readSettings(); o.adblock = !!on; writeSettings(o); });
-  ipcMain.handle('retry', () => { if (win) win.loadURL(BASE); });
+  ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
+  ipcMain.handle('get-adblock', e => trusted(e) && readSettings().adblock !== false);
+  ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; const o = readSettings(); o.adblock = !!on; writeSettings(o); });
+  ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
   app.whenReady().then(async () => {
     // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
     const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
     await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
     if (widevine) await Promise.race([widevine, new Promise((r) => setTimeout(r, 15000))]);
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => !!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

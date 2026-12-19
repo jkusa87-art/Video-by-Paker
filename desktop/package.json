@@ -1,6 +1,6 @@
 {
   "name": "video-by-paker",
-  "version": "1.0.0",
+  "version": "1.11.1",
   "description": "Wideo by Paker — YouTube w oknie Paker",
   "main": "main.js",
   "author": "jkusa87-art",
@@ -23,7 +23,8 @@
       "skip-ads.js",
       "offline.html",
       "icon.png",
-      "build/icon.png"
+      "build/icon.png",
+      "security.js"
     ],
     "protocols": [
       {
