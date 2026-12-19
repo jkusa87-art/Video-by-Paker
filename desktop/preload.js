@@ -1,10 +1,18 @@
-// Most strona → program: tylko otwieranie linków w przeglądarce systemowej i ponowne wczytanie.
+// Bridge exposed only in the trusted top-level application page; offline page can retry.
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('paker', {
-  openExternal: (url) => ipcRenderer.invoke('open-external', String(url)),
-  openInBrave: (url) => ipcRenderer.invoke('open-brave', String(url)),
-  openSite: (url, id) => ipcRenderer.invoke('open-site', String(url), String(id)),
-  getAdblock: () => ipcRenderer.invoke('get-adblock'),
-  setAdblock: (on) => ipcRenderer.invoke('set-adblock', !!on),
-  retry: () => ipcRenderer.invoke('retry'),
-});
+if (process.isMainFrame) {
+  const here = new URL(location.href);
+  if (here.origin === 'https://jkusa87-art.github.io' && ['/wideo/', '/wideo/index.html'].includes(here.pathname)) {
+    let callback = null, pending = null;
+    ipcRenderer.on('auth', (_event, q) => { if (typeof q !== 'string') return; if (callback) callback(q); else pending = q; });
+    contextBridge.exposeInMainWorld('paker', {
+      openExternal: url => ipcRenderer.invoke('open-external', String(url)),
+      openInBrave: url => ipcRenderer.invoke('open-brave', String(url)),
+      openSite: (url,id) => ipcRenderer.invoke('open-site', String(url),String(id)),
+      getAdblock: () => ipcRenderer.invoke('get-adblock'),
+      setAdblock: on => ipcRenderer.invoke('set-adblock', !!on),
+      retry: () => ipcRenderer.invoke('retry'),
+      onAuth: cb => { if (typeof cb !== 'function') return; callback = cb; if (pending) { const q = pending; pending = null; callback(q); } },
+    });
+  } else if (here.protocol === 'file:' && here.pathname.endsWith('/offline.html')) contextBridge.exposeInMainWorld('paker', { retry: () => ipcRenderer.invoke('retry') });
+}

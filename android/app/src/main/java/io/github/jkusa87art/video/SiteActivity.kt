@@ -20,22 +20,11 @@ class SiteActivity : Activity() {
     private var custom: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
 
-    companion object {
-        val HOSTS = listOf(
-            "twitch.tv", "vimeo.com", "dailymotion.com", "sepiasearch.org", "archive.org", "tvp.pl", "cda.pl",
-            "player.pl", "netflix.com", "hbomax.com", "disneyplus.com", "primevideo.com",
-        )
-        fun allowed(url: String): Boolean {
-            val u = Uri.parse(url)
-            val h = u.host?.lowercase() ?: return false
-            return u.scheme == "https" && HOSTS.any { h == it || h.endsWith(".$it") }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = intent.getStringExtra("url") ?: ""
-        if (!allowed(url)) { finish(); return }
+        val id = intent.getStringExtra("id") ?: ""
+        if (!SecurityPolicy.site(url, id)) { finish(); return }
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0f1420")) }
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -46,13 +35,18 @@ class SiteActivity : Activity() {
         s.mediaPlaybackRequiresUserGesture = false
         s.allowFileAccess = false
         s.allowContentAccess = false
+        s.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
-            // strony http(s), w tym logowanie i przekierowania, zostają w oknie; inne schematy są ignorowane
+            // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
-                if (u.scheme == "https" || u.scheme == "http") return false
+                if (!request.isForMainFrame) return u.scheme != "https"
+                if (SecurityPolicy.site(u.toString(), id)) return false
+                if (request.hasGesture() && SecurityPolicy.https(u.toString()) != null) {
+                    try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u).addCategory(android.content.Intent.CATEGORY_BROWSABLE)) } catch (_: Exception) {}
+                }
                 return true
             }
         }
