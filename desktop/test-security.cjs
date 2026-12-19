@@ -1,0 +1,22 @@
+'use strict';
+const assert = require('node:assert/strict');
+const S = require('./security');
+assert(S.mainPage(S.BASE));
+assert(S.mainPage(S.BASE+'index.html?v=123'));
+for (const url of ['http://jkusa87-art.github.io/wideo/','https://jkusa87-art.github.io/','https://jkusa87-art.github.io/wideo/auth.html','https://jkusa87-art.github.io/wideo/../','https://jkusa87-art.github.io.evil.test/wideo/','https://evil@jkusa87-art.github.io/wideo/','https://jkusa87-art.github.io:444/wideo/','file:///wideo/index.html']) assert(!S.mainPage(url),url);
+for (const [id, host] of Object.entries(S.SITE_HOSTS)) { assert(S.siteAllowed('https://www.'+host+'/',id)); assert(!S.siteAllowed('https://'+host+'.evil.test/',id)); }
+assert(!S.siteAllowed('https://www.netflix.com/','twitch'));
+assert(!S.siteAllowed('https://www.netflix.com/','__proto__'));
+const state = 'desktop.'+'a'.repeat(64), now=123456;
+const u = 'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({state,redirect_uri:S.BASE+'auth.html',response_type:'token',scope:'https://www.googleapis.com/auth/youtube.readonly',client_id:'test-client'});
+const a = S.authStart(u,now); assert.deepEqual(a,{state,at:now});
+assert(!S.authStart(u+'&state='+state,now));
+assert(!S.authStart(u.replace('desktop.','android.'),now));
+assert(!S.authStart(u.replace('accounts.google.com','accounts.google.com.evil.test'),now));
+const cb='paker-video://auth?'+new URLSearchParams({state,access_token:'test-only',expires_in:'3600'});
+assert(S.authCallback(cb,a,now+1));
+assert(!S.authCallback(cb,null,now+1));
+assert(!S.authCallback(cb,a,now+S.TTL+1));
+assert(!S.authCallback(cb,a,now-1));
+for(const bad of [cb+'&state='+state,cb.replace(state,'desktop.'+'b'.repeat(64)),cb.replace('3600','0'),cb.replace('test-only','test%20only'),cb.replace('//auth','//auth.evil.test'),cb+'#fragment']) assert(!S.authCallback(bad,a,now+1),bad);
+console.log('Native URL and OAuth tests passed');

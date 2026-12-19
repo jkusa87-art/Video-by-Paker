@@ -13,3 +13,6 @@
 
 No own server, no data collection. Videos and lists come straight from YouTube (Google) under the YouTube Terms and the Google Privacy Policy.
 Sign-in happens on Google’s page with read-only access; the token stays on the device and expires after an hour. History and “Watch later” stay on the device.
+
+### Logowanie i przechowywanie danych
+Logowanie na TV może zapisać lokalnie token odświeżający, używany do odnowienia dostępu; wylogowanie usuwa go z pamięci aplikacji i próbuje unieważnić go w Google. Na urządzeniach przekazujących wynik przez własny schemat URI aplikacja sprawdza jednorazowy stan i czas rozpoczęcia. Schemat URI i dotychczasowy przepływ tokenowy nie zastępują migracji do Authorization Code + PKCE.
