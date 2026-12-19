@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.app.PictureInPictureParams
+import android.app.UiModeManager
+import android.view.KeyEvent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -194,6 +196,27 @@ class MainActivity : Activity() {
         } catch (e: Exception) { inPip = false }
     }
 
+    private fun isTv(): Boolean =
+        (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature("android.software.leanback")
+
+    /** Klawisze multimedialne pilota → odtwarzacz w stronie. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val k = when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "playpause"
+            KeyEvent.KEYCODE_MEDIA_PLAY -> "play"
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause"
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "ff"
+            KeyEvent.KEYCODE_MEDIA_REWIND -> "rew"
+            else -> null
+        }
+        if (k != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (watching && full == null) enterPip()
@@ -294,6 +317,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun openInBrave(url: String) = this@MainActivity.openInBrave(url)
+
+        @JavascriptInterface
+        fun isTv(): Boolean = this@MainActivity.isTv()
 
         @JavascriptInterface
         fun enterPip() { runOnUiThread { this@MainActivity.enterPip() } }

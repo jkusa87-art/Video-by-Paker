@@ -49,3 +49,4 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 - Timer snu, wybór prędkości odtwarzania, napisy domyślnie włączone, ukrywanie obejrzanych filmów i Shortsów w subskrypcjach, język wyników wyszukiwania oraz kopia zapasowa list (kopiuj/wklej) do przeniesienia na inne urządzenie.
 - Kolejka odtwarzania (przycisk na miniaturze i pod filmem; po zakończeniu filmu gra następny z kolejki) oraz foldery kanałów w subskrypcjach (filtr najnowszych filmów po folderze).
 - Obraz w obrazie na Androidzie: przycisk pod filmem, a po wyjściu z aplikacji w trakcie odtwarzania film automatycznie przechodzi do małego okna.
+- Android TV: ikona w menu telewizora, obsługa pilotem (strzałki, OK, wstecz, klawisze multimedialne), wyraźne zaznaczenie. Na telewizorze działa przeglądanie i wyszukiwanie bez logowania; logowanie Google wymaga przeglądarki na urządzeniu.
