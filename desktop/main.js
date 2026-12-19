@@ -39,11 +39,23 @@ async function startAdBlock() {
   try {
     const { ElectronBlocker } = require('@ghostery/adblocker-electron');
     const file = path.join(app.getPath('userData'), 'adblock-engine.bin');
-    const blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch, {
-      path: file,
-      read: (f) => fs.promises.readFile(f),
-      write: (f, data) => fs.promises.writeFile(f, data),
-    });
+    // Te same listy, z których korzystają uBlock Origin i Brave; „quick-fixes” to najświeższe poprawki na reklamy YouTube.
+    const U = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/';
+    const LISTS = [U + 'filters/filters.txt', U + 'filters/quick-fixes.txt', U + 'filters/unbreak.txt', U + 'filters/badware.txt', U + 'thirdparties/easylist.txt'];
+    let blocker = null;
+    try { // zapisany silnik używamy do 12 godzin, potem listy pobierają się na nowo
+      const st = fs.statSync(file);
+      if (Date.now() - st.mtimeMs < 12 * 3600e3) blocker = ElectronBlocker.deserialize(fs.readFileSync(file));
+    } catch { /* brak zapisu */ }
+    if (!blocker) {
+      try {
+        blocker = await ElectronBlocker.fromLists(fetch, LISTS);
+        try { fs.writeFileSync(file, blocker.serialize()); } catch { /* brak zapisu */ }
+      } catch {
+        try { blocker = ElectronBlocker.deserialize(fs.readFileSync(file)); } catch { /* brak zapisu */ }
+        if (!blocker) blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch);
+      }
+    }
     blocker.enableBlockingInSession(session.defaultSession);
   } catch (e) { /* program działa też bez blokady */ }
 }
