@@ -30,6 +30,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 /** Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
@@ -344,6 +346,32 @@ class MainActivity : Activity() {
             val cfg = Configuration(resources.configuration)
             cfg.setLocale(Locale.forLanguageTag(code))
             texts = createConfigurationContext(cfg)
+        }
+
+        /** Żądanie POST (formularz) do Google – logowanie kodem na telewizorze; odpowiedź wraca do window.onNativePost. */
+        @JavascriptInterface
+        fun postForm(id: String, url: String, body: String) {
+            if (!url.startsWith("https://oauth2.googleapis.com/")) return
+            Thread {
+                var code = 0
+                var text = ""
+                try {
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.connectTimeout = 15000
+                    c.readTimeout = 15000
+                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    c.outputStream.use { it.write(body.toByteArray()) }
+                    code = c.responseCode
+                    val st = if (code in 200..299) c.inputStream else c.errorStream
+                    text = st?.bufferedReader()?.use { it.readText() } ?: ""
+                } catch (e: Exception) {
+                    code = 0
+                }
+                val js = "window.onNativePost&&window.onNativePost(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(text) + ")"
+                runOnUiThread { web.evaluateJavascript(js, null) }
+            }.start()
         }
 
         @JavascriptInterface
