@@ -34,30 +34,68 @@ function deliver(q) {
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
 function writeSettings(o) { try { fs.writeFileSync(settingsFile(), JSON.stringify(o)); } catch { /* brak zapisu */ } }
+let engine;
+const filtered = new WeakSet();
+function filterSite(ses) {
+  if (!engine || filtered.has(ses)) return;
+  // Ghostery rejestruje globalne IPC tylko raz w sesji domyslnej.
+  const urls = { urls: ['<all_urls>'] };
+  ses.webRequest.onBeforeRequest(urls, (d, cb) => engine.onBeforeRequest(d, cb));
+  ses.webRequest.onHeadersReceived(urls, (d, cb) => engine.onHeadersReceived(d, cb));
+  filtered.add(ses);
+}
 async function startAdBlock() {
   if (readSettings().adblock === false) return; // wyłączone w ustawieniach
   try {
+    const primary = session.defaultSession;
+    const skipFile = path.join(__dirname, 'skip-ads.js');
+    if (primary.registerPreloadScript) {
+      primary.registerPreloadScript({ type: 'frame', filePath: skipFile });
+    } else {
+      primary.setPreloads([...primary.getPreloads(), skipFile]);
+    }
     const { ElectronBlocker } = require('@ghostery/adblocker-electron');
-    const file = path.join(app.getPath('userData'), 'adblock-engine.bin');
-    // Te same listy, z których korzystają uBlock Origin i Brave; „quick-fixes” to najświeższe poprawki na reklamy YouTube.
+    const file = path.join(app.getPath('userData'), 'adblock-engine-v2.bin');
+    // AdGuard Base includes EasyList. Fall back to EasyList if unavailable.
     const U = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/';
-    const LISTS = [U + 'filters/filters.txt', U + 'filters/quick-fixes.txt', U + 'filters/unbreak.txt', U + 'filters/badware.txt', U + 'thirdparties/easylist.txt'];
+    const base = 'https://filters.adtidy.org/extension/ublock/filters/2.txt';
+    async function fetchList(url) {
+      if (url !== base) return fetch(url, { signal: AbortSignal.timeout(20000) });
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+        if (response.ok) {
+          const body = await response.text();
+          if (body.length > 100000 && body.slice(0, 1000).includes('AdGuard Base')) return new Response(body);
+        }
+      } catch { /* use fallback */ }
+      return fetch(U + 'thirdparties/easylist.txt', { signal: AbortSignal.timeout(15000) });
+    }
+    const LISTS = [U + 'filters/filters.txt', U + 'filters/quick-fixes.txt', U + 'filters/unbreak.txt', U + 'filters/badware.txt', base];
     let blocker = null;
+    const previous = path.join(app.getPath('userData'), 'adblock-engine.bin');
     try { // zapisany silnik używamy do 12 godzin, potem listy pobierają się na nowo
       const st = fs.statSync(file);
       if (Date.now() - st.mtimeMs < 12 * 3600e3) blocker = ElectronBlocker.deserialize(fs.readFileSync(file));
     } catch { /* brak zapisu */ }
     if (!blocker) {
       try {
-        blocker = await ElectronBlocker.fromLists(fetch, LISTS);
+        blocker = await ElectronBlocker.fromLists(fetchList, LISTS);
         try { fs.writeFileSync(file, blocker.serialize()); } catch { /* brak zapisu */ }
       } catch {
         try { blocker = ElectronBlocker.deserialize(fs.readFileSync(file)); } catch { /* brak zapisu */ }
-        if (!blocker) blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch);
+        if (!blocker) {
+          try { blocker = ElectronBlocker.deserialize(fs.readFileSync(previous)); }
+          catch { blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch); }
+        }
       }
     }
-    blocker.enableBlockingInSession(session.defaultSession);
-  } catch (e) { /* program działa też bez blokady */ }
+    engine = blocker;
+    for (const w of siteWins.values()) {
+      if (!w.isDestroyed()) filterSite(w.webContents.session);
+    }
+    if (primary.registerPreloadScript) blocker.enableBlockingInSession(primary);
+    else filterSite(primary);
+  } catch (e) { console.warn('Adblock:', e.message); }
 }
 
 // Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
@@ -82,6 +120,7 @@ function openSite(url, id) {
   });
   w.on('closed', () => siteWins.delete(id));
   siteWins.set(id, w);
+  filterSite(w.webContents.session);
   w.loadURL(url);
 }
 
