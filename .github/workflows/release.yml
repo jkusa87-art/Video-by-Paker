@@ -401,7 +401,20 @@ jobs:
           test -x "$adb_bin" || { echo "Android SDK platform-tools/adb missing"; exit 1; }
           "$adb_bin" version
           "$adb_bin" start-server
-          echo no | "$sdk/avdmanager" create avd -n video-ci -k "$image" --force
+          # Use one explicit home for both the SDK Java tool and emulator.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/video-android-home/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export ANDROID_SDK_HOME="$RUNNER_TEMP/video-android-home"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$sdk/avdmanager" create avd -n video-ci -k "$image" --path "$ANDROID_AVD_HOME/video-ci.avd" --force
+          "$sdk/avdmanager" list avd
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/video-ci.avd/config.ini"
+          if [[ ! -f "$ANDROID_AVD_HOME/video-ci.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$ANDROID_AVD_HOME/video-ci.avd" > "$ANDROID_AVD_HOME/video-ci.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx video-ci
           "$ANDROID_HOME/emulator/emulator" -avd video-ci -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > /tmp/video-emulator.log 2>&1 &
           emu=$!
           trap 'kill "$emu" 2>/dev/null || true' EXIT
