@@ -191,7 +191,26 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
   });
-  win.on('closed', () => { win = null; attempt = null; pending = null; closeOnlineWindows(); });
+  const mainWindow = win;
+  mainWindow.on('close', event => {
+    // This media hub has no editable documents. Closing it must stop playback
+    // even if an embedded page attempts to keep the window open.
+    event.preventDefault();
+    startupNote('main window close requested');
+    try { session.defaultSession.flushStorageData(); } catch { /* best effort */ }
+    closeOnlineWindows();
+    if (!mainWindow.isDestroyed()) mainWindow.destroy();
+  });
+  mainWindow.on('closed', () => {
+    win = null; attempt = null; pending = null;
+    closeOnlineWindows();
+    startupNote('main window closed');
+    // Normal Electron quit first. A background component update must not leave
+    // an invisible running player after the user deliberately closed the hub.
+    const deadline = setTimeout(() => { startupNote('shutdown deadline'); app.exit(0); }, 5000);
+    app.once('quit', () => clearTimeout(deadline));
+    app.quit();
+  });
 }
 
 function startLocalPlayer(args = []) {
