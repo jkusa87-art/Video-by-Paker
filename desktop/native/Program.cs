@@ -12,7 +12,8 @@ internal static class Program
     {
         try {
             Core.Initialize();
-            if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1));
+            if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1), false);
+            if (args.Length > 1 && args[0] == "--smoke-dvd") return Smoke(args.Skip(1), true);
             ApplicationConfiguration.Initialize();
             using var lib = new LibVLC("--no-metadata-network-access", "--no-video-title-show");
             using var window = new PlayerWindow(lib);
@@ -20,25 +21,25 @@ internal static class Program
             Application.Run(window);
             return 0;
         } catch (Exception ex) {
-            if (args.FirstOrDefault() == "--smoke-test") return 2;
+            if (args.FirstOrDefault() is "--smoke-test" or "--smoke-dvd") return 2;
             MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
 
     // Decode generated audio/video files using the exact runtime packaged with the installer.
-    static int Smoke(IEnumerable<string> paths)
+    static int Smoke(IEnumerable<string> paths, bool dvd)
     {
         using var vlc = new LibVLC("--no-metadata-network-access", "--vout=dummy", "--aout=dummy", "--avcodec-hw=none");
         foreach (var path in paths) {
-            if (!File.Exists(path)) return 3;
+            if (dvd ? !Directory.Exists(path) : !File.Exists(path)) return 3;
             using var mp = new MediaPlayer(vlc);
-            using var media = new Media(vlc, Path.GetFullPath(path), FromType.FromPath);
+            using var media = new Media(vlc, dvd ? PlayerWindow.DiscUri(path, false) : Path.GetFullPath(path), dvd ? FromType.FromLocation : FromType.FromPath);
             if (!mp.Play(media)) return 4;
             var until = Stopwatch.StartNew();
             while (until.Elapsed.TotalSeconds < 15 && mp.Time < 500 && mp.State != VLCState.Error) Thread.Sleep(50);
             var stats = media.Statistics;
-            bool needVideo = Path.GetFileName(path).StartsWith("film",StringComparison.OrdinalIgnoreCase);
+            bool needVideo = dvd || Path.GetFileName(path).StartsWith("film",StringComparison.OrdinalIgnoreCase);
             bool ok = mp.Time >= 500 && mp.State != VLCState.Error && stats.DecodedAudio > 0 && (!needVideo || stats.DecodedVideo > 0);
             mp.Stop();
             if (!ok) return 5;
@@ -176,7 +177,7 @@ internal sealed class PlayerWindow : Form
         }
         if(items.Count>start)Play(start);
     }
-    static string DiscUri(string path,bool audio) => (audio?"cdda":"dvd")+new Uri(Path.GetFullPath(path)).AbsoluteUri.Substring(4);
+    internal static string DiscUri(string path,bool audio) => (audio?"cdda":"dvd")+new Uri(Path.GetFullPath(path)).AbsoluteUri.Substring(4);
     void ChooseDiscFolder(){
         using var d=new FolderBrowserDialog();
         if(d.ShowDialog(this)==DialogResult.OK) {
