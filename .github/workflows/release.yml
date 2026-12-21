@@ -48,11 +48,35 @@ jobs:
         run: |
           git config --global url.https://github.com/.insteadOf ssh://git@github.com/
           npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          node desktop-test-engine.cjs
+          npx --no-install install-electron
           npm run dist -- --publish never
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: desktop/dist/Video-Linux.AppImage, if-no-files-found: error }
-  desktop-windows:
+  dvd-fixture:
     needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Author original unencrypted DVD video
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dvdauthor ffmpeg
+          mkdir -p "$RUNNER_TEMP/paker-dvd"
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=5 -t 5 -target pal-dvd "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -t "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -T
+          test -f "$RUNNER_TEMP/paker-dvd/VIDEO_TS/VIDEO_TS.IFO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd/
+          if-no-files-found: error
+  desktop-windows:
+    needs: [version, dvd-fixture]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +88,126 @@ jobs:
         run: |
           git config --global url.https://github.com/.insteadOf ssh://git@github.com/
           npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          node desktop-test-engine.cjs
+          npx --no-install install-electron
+          npx --no-install electron test-adblock-runtime.cjs
           npm run dist:win -- --publish never
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native offline player
+        shell: pwsh
+        run: |
+          dotnet publish desktop/native/PakerPlayer.csproj -c Release -r win-x64 --self-contained true -o desktop/dist/win-unpacked/player
+          if ($LASTEXITCODE -ne 0) { throw "Native player build failed" }
+          $dir = Resolve-Path desktop/dist/win-unpacked/player
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlc.dll)) { throw "Missing bundled libVLC" }
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlccore.dll)) { throw "Missing bundled libVLCCore" }
+          # The LGPL package intentionally omits GPL DVD navigation/read plugins.
+          # Copy only the matching official x64 DVD plugins, never an arbitrary DLL.
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $dvdPackage = Join-Path $cache 'videolan.libvlc.windows.gpl/3.0.24/build/x64'
+          $vlcDlls = @(Get-ChildItem $dir -Recurse -Filter libvlc.dll -File)
+          $vlc64 = @($vlcDlls | Where-Object { $_.FullName -match '[\\/](win7?-)?x64[\\/]' })
+          if ($vlc64.Count -eq 1) { $vlcRoot = $vlc64[0].Directory.FullName }
+          elseif ($vlcDlls.Count -eq 1) { $vlcRoot = $vlcDlls[0].Directory.FullName }
+          else { throw "Cannot identify one x64 LibVLC runtime" }
+          $access = Join-Path $vlcRoot 'plugins/access'
+          if (!(Test-Path $access)) { throw "LibVLC access plugin folder missing" }
+          foreach ($dll in @('libdvdnav_plugin.dll','libdvdread_plugin.dll')) {
+            $source = @(Get-ChildItem $dvdPackage -Recurse -Filter $dll -File)
+            if ($source.Count -ne 1) { throw "Missing or ambiguous official DVD plugin $dll" }
+            Copy-Item $source[0].FullName (Join-Path $access $dll) -Force
+            if (!(Test-Path (Join-Path $access $dll))) { throw "Missing packaged DVD plugin $dll" }
+          }
+          if (!(Get-ChildItem $dir -Recurse -Filter 'libdvdnav_plugin.dll')) { throw "Missing DVD navigation plugin" }
+          if (!(Get-ChildItem $dir -Recurse -Filter '*cdda*')) { throw "Missing audio CD plugin" }
+          Copy-Item desktop/native/THIRD-PARTY.txt $dir
+          $licenses = Join-Path $dir 'licenses/videolan'
+          New-Item -ItemType Directory -Force $licenses | Out-Null
+          Copy-Item desktop/native/licenses/* $licenses
+          foreach ($n in @('VLC-GPL-2.0.txt','VLC-LGPL-2.1.txt','VLC-AUTHORS.txt')) { if (!(Test-Path (Join-Path $licenses $n))) { throw "Missing license notice $n" } }
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $pkgs = @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24','videolan.libvlc.windows.gpl/3.0.24')
+          foreach ($runtime in @('microsoft.netcore.app.runtime.win-x64','microsoft.windowsdesktop.app.runtime.win-x64')) {
+            if (Test-Path (Join-Path $cache $runtime)) {
+              foreach ($v in Get-ChildItem (Join-Path $cache $runtime) -Directory) { $pkgs += "$runtime/$($v.Name)" }
+            }
+          }
+          foreach ($pkg in $pkgs) {
+            $dest = Join-Path $dir ('licenses/' + $pkg.Replace('/','-'))
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE|THIRD.?PARTY)' } | ForEach-Object {
+              $rel = $_.FullName.Substring((Join-Path $cache $pkg).Length).TrimStart('\','/')
+              $to = Join-Path $dest $rel
+              New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+              Copy-Item $_.FullName $to
+            }
+          }
+      - name: Audit native package dependencies
+        shell: pwsh
+        run: |
+          dotnet list desktop/native/PakerPlayer.csproj package --vulnerable --include-transitive --format json > native-audit.json
+          if ($LASTEXITCODE -ne 0) { throw "Native dependency audit failed" }
+          $report = Get-Content native-audit.json -Raw | ConvertFrom-Json
+          $issues = @()
+          foreach ($project in $report.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($pkg in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($null -ne $pkg) { foreach ($v in $pkg.vulnerabilities) { $issues += [pscustomobject]@{package=$pkg.id; severity=$v.severity; advisory=$v.advisoryurl} } }
+              }
+            }
+          }
+          $issues | Format-Table
+          if ($issues | Where-Object { $_.severity -in @('High','Critical') }) { throw "High or critical NuGet vulnerability" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd
+      - name: Decode original unencrypted DVD folder
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $dvd = Join-Path $env:RUNNER_TEMP 'paker-dvd'
+          if (!(Test-Path (Join-Path $dvd 'VIDEO_TS/VIDEO_TS.IFO'))) { throw "Authored DVD fixture missing" }
+          $proc = Start-Process $exe -ArgumentList @('--smoke-dvd', ('"' + $dvd + '"')) -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "DVD navigation/decode test failed: $($proc.ExitCode)" }
+      - name: Test native player on generated media
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "ffmpeg unavailable" } }
+          $p = Join-Path $env:RUNNER_TEMP 'Paker media tests'
+          New-Item -ItemType Directory -Force $p | Out-Null
+          function Encode($name, $arguments) {
+            & ffmpeg -hide_banner -loglevel error -y @arguments (Join-Path $p $name)
+            if ($LASTEXITCODE -ne 0) { throw "Could not generate $name" }
+          }
+          Encode 'audio.wav' @('-f','lavfi','-i','sine=frequency=440:duration=4')
+          Encode 'audio.flac' @('-i',(Join-Path $p 'audio.wav'))
+          Encode 'audio.mp3' @('-i',(Join-Path $p 'audio.wav'),'-c:a','libmp3lame')
+          $video = @('-f','lavfi','-i','testsrc2=size=320x240:rate=25','-i',(Join-Path $p 'audio.wav'),'-t','4')
+          Encode 'film.mp4' ($video + @('-c:v','libx264','-c:a','aac'))
+          Encode 'film.avi' ($video + @('-c:v','mpeg4','-c:a','libmp3lame'))
+          Encode 'film.vob' ($video + @('-c:v','mpeg2video','-c:a','ac3','-f','vob'))
+          Encode 'film.mkv' ($video + @('-c:v','libx265','-c:a','aac'))
+          Encode 'film-av1.mkv' ($video + @('-c:v','libaom-av1','-cpu-used','8','-c:a','aac'))
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          foreach ($f in Get-ChildItem $p -File) {
+            $proc = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f.FullName + '"')) -PassThru -Wait
+            if ($proc.ExitCode -ne 0) { throw "Playback test failed: $($f.Name), exit $($proc.ExitCode)" }
+            Write-Host "Playback passed: $($f.Name)"
+          }
+      - name: Verify native minimize and close lifecycle
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $sample = Join-Path $env:RUNNER_TEMP 'Paker media tests/audio.wav'
+          $proc = Start-Process $exe -ArgumentList @('--smoke-lifecycle', ('"' + $sample + '"')) -PassThru
+          if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw "Native window did not close" }
+          if ($proc.ExitCode -ne 0) { throw "Native minimize/play/close probe failed: $($proc.ExitCode)" }
+          Write-Host "Native minimize continues playback and close exits"
       - name: Build installer (NSIS)
         shell: pwsh
         env:
@@ -79,6 +222,26 @@ jobs:
           Pop-Location
           Copy-Item "desktop\installer\Video-Setup-$env:VERSION.exe" Video-Windows.exe
           Copy-Item Video-Windows.exe "Video-Setup-$env:VERSION.exe"
+      - name: Install, verify associations and uninstall
+        shell: pwsh
+        run: |
+          $setup = Resolve-Path Video-Windows.exe
+          $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent installation failed" }
+          $dir = Join-Path $env:ProgramFiles 'Video by Paker'
+          $exe = Join-Path $dir 'player/PakerPlayer.exe'
+          if (!(Test-Path $exe)) { throw "Missing installed player" }
+          $reg = Get-Item 'HKLM:\Software\Classes\PakerVideo.Media\shell\open\command'
+          if ($reg.GetValue('') -ne ('"' + $exe.Replace('/','\') + '" "%1"')) { throw "File activation command mismatch" }
+          $caps = Get-Item 'HKLM:\Software\Paker\Video\Capabilities\FileAssociations'
+          foreach ($ext in @('.mp4','.avi','.vob','.mp3','.flac')) {
+            if ($caps.GetValue($ext) -ne 'PakerVideo.Media') { throw "Association absent: $ext" }
+          }
+          $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
+          $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
+          if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
+          $un = Start-Process (Join-Path $dir 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path 'HKLM:\Software\Classes\PakerVideo.Media')) { throw "Uninstall verification failed" }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Video-*.exe", if-no-files-found: error }
   android:

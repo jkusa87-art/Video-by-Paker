@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <AssemblyName>PakerPlayer</AssemblyName>
+    <Product>Video by Paker</Product>
+    <Version>2.0.0</Version>
+    <ApplicationIcon>../build/icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp.WinForms" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <!-- Restore official matching GPL DVD plugins; package only required DLLs in CI. -->
+    <PackageReference Include="VideoLAN.LibVLC.Windows.GPL" Version="3.0.24" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
