@@ -57,7 +57,7 @@ class MainActivity : Activity() {
         const val BASE = "https://jkusa87-art.github.io/wideo/"
         private val AD_HOSTS = listOf(
             "doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com",
-            "imasdk.googleapis.com", "2mdn.net", "moatads.com", "adnxs.com", "adsrvr.org",
+            "imasdk.googleapis.com", "2mdn.net", "moatads.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
         )
         private val AD_PATHS = listOf("/pagead/", "/api/stats/ads", "/ptracking", "/get_midroll_", "/youtubei/v1/player/ad_break")
         const val ASSETS = "appassets.androidplatform.net"
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 if (request.url.scheme == "https" && request.url.host == ASSETS && request.url.path?.startsWith("/assets/") == true) loader.shouldInterceptRequest(request.url)
-                else if (isAd(request.url)) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                else if (!request.isForMainFrame && isAd(request.url)) WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 else null
 
             // w oknie zostaje tylko strona programu; YouTube i reszta – w aplikacji YouTube lub przeglądarce
@@ -286,9 +286,10 @@ class MainActivity : Activity() {
 
     /** Prosty filtr reklam: znane serwery reklamowe i adresy żądań reklamowych odtwarzacza YouTube. */
     private fun isAd(u: Uri): Boolean {
+        if (u.scheme != "https" && u.scheme != "http") return false
         val host = u.host?.lowercase() ?: return false
         if (AD_HOSTS.any { host == it || host.endsWith(".$it") }) return true
-        if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+        if (host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")) {
             val path = u.path ?: ""
             return AD_PATHS.any { path.contains(it) }
         }
