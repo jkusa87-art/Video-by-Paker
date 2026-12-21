@@ -51,8 +51,28 @@ jobs:
           npm run dist -- --publish never
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: desktop/dist/Video-Linux.AppImage, if-no-files-found: error }
-  desktop-windows:
+  dvd-fixture:
     needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Author original unencrypted DVD video
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dvdauthor ffmpeg
+          mkdir -p "$RUNNER_TEMP/paker-dvd"
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=5 -t 5 -target pal-dvd "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -t "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -T
+          test -f "$RUNNER_TEMP/paker-dvd/VIDEO_TS/VIDEO_TS.IFO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd/
+          if-no-files-found: error
+  desktop-windows:
+    needs: [version, dvd-fixture]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -107,6 +127,18 @@ jobs:
               Copy-Item $_.FullName $to
             }
           }
+      - uses: actions/download-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd
+      - name: Decode original unencrypted DVD folder
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $dvd = Join-Path $env:RUNNER_TEMP 'paker-dvd'
+          if (!(Test-Path (Join-Path $dvd 'VIDEO_TS/VIDEO_TS.IFO'))) { throw "Authored DVD fixture missing" }
+          $proc = Start-Process $exe -ArgumentList @('--smoke-dvd', ('"' + $dvd + '"')) -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "DVD navigation/decode test failed: $($proc.ExitCode)" }
       - name: Test native player on generated media
         shell: pwsh
         run: |
