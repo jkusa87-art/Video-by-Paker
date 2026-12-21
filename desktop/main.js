@@ -159,6 +159,13 @@ function openSite(url, id) {
   w.loadURL(url).catch(() => {});
 }
 
+// Closing the main online window ends all owned service windows and their
+// playback. Minimization is intentionally left to the operating system.
+function closeOnlineWindows() {
+  for (const w of [...siteWins.values()]) if (!w.isDestroyed()) w.destroy();
+  siteWins.clear();
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
@@ -180,7 +187,7 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
   });
-  win.on('closed', () => { win = null; attempt = null; pending = null; });
+  win.on('closed', () => { win = null; attempt = null; pending = null; closeOnlineWindows(); });
 }
 
 function startLocalPlayer(args = []) {
