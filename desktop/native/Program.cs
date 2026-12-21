@@ -13,6 +13,9 @@ internal static class Program
     {
         try {
             if (args.Length == 1 && args[0] == "--cleanup-shortcuts") return CleanupShortcuts();
+            // The installed entry point opens the original online hub; file associations
+            // and the explicit --local command open the native player directly.
+            if (args.Length == 0 && TryOpenOnline()) return 0;
             Core.Initialize();
             if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1), false);
             if (args.Length > 1 && args[0] == "--smoke-dvd") return Smoke(args.Skip(1), true);
@@ -32,6 +35,16 @@ internal static class Program
             MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    static bool TryOpenOnline()
+    {
+        string exe = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Video by Paker.exe"));
+        try {
+            if (!File.Exists(exe)) return false;
+            using var child = Process.Start(new ProcessStartInfo(exe, "--online") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! });
+            return child != null;
+        } catch { return false; }
     }
 
     // Remove only shortcuts demonstrably owned by this application. The installed

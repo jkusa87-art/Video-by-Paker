@@ -169,7 +169,7 @@ function closeOnlineWindows() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
-    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: process.platform !== 'win32',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
@@ -196,13 +196,13 @@ function startLocalPlayer(args = []) {
   if (!fs.existsSync(exe)) return false;
   const paths = args.filter(a => typeof a === 'string' && path.isAbsolute(a) && !a.startsWith('--') && fs.existsSync(a));
   try {
-    const child = spawn(exe, paths, {cwd: path.dirname(exe), detached: true, stdio: 'ignore', windowsHide: false});
+    const child = spawn(exe, ['--local', ...paths], {cwd: path.dirname(exe), detached: true, stdio: 'ignore', windowsHide: false});
     child.on('error', () => { if (!win) createWindow(); });
     child.unref();
     return true;
   } catch { return false; }
 }
-const localLaunch = argv => process.platform === 'win32' && !argv.includes('--online') && !argv.some(a => a.startsWith(SCHEME + '://'));
+const localLaunch = argv => process.platform === 'win32' && !argv.includes('--online') && !argv.some(a => a.startsWith(SCHEME + '://')) && (argv.includes('--local') || argv.slice(1).some(a => typeof a === 'string' && path.isAbsolute(a) && fs.existsSync(a)));
 Menu.setApplicationMenu(null);
 if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
 else app.setAsDefaultProtocolClient(SCHEME);
@@ -225,6 +225,7 @@ else {
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
+  ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
   ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\\.)?youtube(-nocookie)?\\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
