@@ -1,6 +1,6 @@
-## Video by Paker 2.0.1 — poprawka uruchamiania
-- Windows: Menedżer Paker i skróty uruchamiają bezpośrednio natywny odtwarzacz; zachowana zgodność dotychczasowego launchera i trybu online.
-- Windows: deinstalacja usuwa własne skróty z bieżącego i wspólnego pulpitu, bez usuwania skrótów innych aplikacji.
-- Android: odporność startu na błędy komponentu WebView, bez osłabiania polityki bezpieczeństwa, komunikat z możliwością ponowienia.
-- Testy wydania obejmują otwarcie widocznego okna z wpisu używanego przez Menedżera, starszego launchera, aktualizację Androida i uruchomienie aktywności w emulatorze.
-- Bez zmian identyfikatora oraz klucza podpisu Androida. Odtwarzanie lokalne pozostaje funkcją Windows. Nie gwarantuje się obsługi chronionych płyt ani blokowania wszystkich reklam YouTube.
+## Wideo by Paker 2.0.2
+- Przywrócony domyślny ekran YouTube i zakładka Serwisy, z dotychczasowymi funkcjami i kontem Google.
+- Odtwarzacz lokalny Windows nadal zawiera libVLC, napisy, DVD-Video/VIDEO_TS, Audio CD oraz skojarzenia plików. Jest dostępny z menu Multimedia i z przycisku na stronie online.
+- Otwarcie pliku skojarzonego z aplikacją uruchamia bezpośrednio odtwarzacz lokalny.
+- Zachowane blokowanie reklam, poprawki uruchamiania i usuwania skrótów z 2.0.1. Linux i Android zachowują funkcje online, identyfikatory i podpis aktualizacji.
+- Nie gwarantujemy blokowania wszystkich reklam YouTube ani odtwarzania zabezpieczonych płyt.
