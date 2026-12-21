@@ -65,6 +65,55 @@ jobs:
           git config --global url.https://github.com/.insteadOf ssh://git@github.com/
           npm ci
           npm run dist:win -- --publish never
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native offline player
+        shell: pwsh
+        run: |
+          dotnet publish desktop/native/PakerPlayer.csproj -c Release -r win-x64 --self-contained true -o desktop/dist/win-unpacked/player
+          if ($LASTEXITCODE -ne 0) { throw "Native player build failed" }
+          $dir = Resolve-Path desktop/dist/win-unpacked/player
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlc.dll)) { throw "Missing bundled libVLC" }
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlccore.dll)) { throw "Missing bundled libVLCCore" }
+          if (!(Get-ChildItem $dir -Recurse -Filter '*dvdnav*')) { throw "Missing DVD navigation plugin" }
+          if (!(Get-ChildItem $dir -Recurse -Filter '*cdda*')) { throw "Missing audio CD plugin" }
+          Copy-Item desktop/native/THIRD-PARTY.txt $dir
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          foreach ($pkg in @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24')) {
+            $dest = Join-Path $dir ('licenses/' + $pkg.Replace('/','-'))
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)' } | ForEach-Object {
+              $rel = $_.FullName.Substring((Join-Path $cache $pkg).Length).TrimStart('\','/')
+              $to = Join-Path $dest $rel
+              New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+              Copy-Item $_.FullName $to
+            }
+          }
+      - name: Test native player on generated media
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "ffmpeg unavailable" } }
+          $p = Join-Path $env:RUNNER_TEMP 'Paker media tests'
+          New-Item -ItemType Directory -Force $p | Out-Null
+          function Encode($name, $arguments) {
+            & ffmpeg -hide_banner -loglevel error -y @arguments (Join-Path $p $name)
+            if ($LASTEXITCODE -ne 0) { throw "Could not generate $name" }
+          }
+          Encode 'audio.wav' @('-f','lavfi','-i','sine=frequency=440:duration=4')
+          Encode 'audio.flac' @('-i',(Join-Path $p 'audio.wav'))
+          Encode 'audio.mp3' @('-i',(Join-Path $p 'audio.wav'),'-c:a','libmp3lame')
+          $video = @('-f','lavfi','-i','testsrc2=size=320x240:rate=25','-i',(Join-Path $p 'audio.wav'),'-t','4')
+          Encode 'film.mp4' ($video + @('-c:v','libx264','-c:a','aac'))
+          Encode 'film.avi' ($video + @('-c:v','mpeg4','-c:a','libmp3lame'))
+          Encode 'film.vob' ($video + @('-c:v','mpeg2video','-c:a','ac3','-f','vob'))
+          Encode 'film.mkv' ($video + @('-c:v','libx265','-c:a','aac'))
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          foreach ($f in Get-ChildItem $p -File) {
+            $proc = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f.FullName + '"')) -PassThru -Wait
+            if ($proc.ExitCode -ne 0) { throw "Playback test failed: $($f.Name), exit $($proc.ExitCode)" }
+            Write-Host "Playback passed: $($f.Name)"
+          }
       - name: Build installer (NSIS)
         shell: pwsh
         env:

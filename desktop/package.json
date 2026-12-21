@@ -1,7 +1,7 @@
 {
   "name": "video-by-paker",
-  "version": "1.11.1",
-  "description": "Wideo by Paker — YouTube w oknie Paker",
+  "version": "2.0.0",
+  "description": "Video by Paker — multimedia offline (Windows) i YouTube",
   "main": "main.js",
   "author": "jkusa87-art",
   "license": "GPL-3.0",
