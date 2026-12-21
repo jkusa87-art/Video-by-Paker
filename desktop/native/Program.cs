@@ -37,7 +37,9 @@ internal static class Program
             if (!mp.Play(media)) return 4;
             var until = Stopwatch.StartNew();
             while (until.Elapsed.TotalSeconds < 15 && mp.Time < 500 && mp.State != VLCState.Error) Thread.Sleep(50);
-            bool ok = mp.Time >= 500 && mp.State != VLCState.Error;
+            var stats = media.Statistics;
+            bool needVideo = Path.GetFileName(path).StartsWith("film",StringComparison.OrdinalIgnoreCase);
+            bool ok = mp.Time >= 500 && mp.State != VLCState.Error && stats.DecodedAudio > 0 && (!needVideo || stats.DecodedVideo > 0);
             mp.Stop();
             if (!ok) return 5;
         }

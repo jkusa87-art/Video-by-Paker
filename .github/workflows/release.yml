@@ -108,6 +108,7 @@ jobs:
           Encode 'film.avi' ($video + @('-c:v','mpeg4','-c:a','libmp3lame'))
           Encode 'film.vob' ($video + @('-c:v','mpeg2video','-c:a','ac3','-f','vob'))
           Encode 'film.mkv' ($video + @('-c:v','libx265','-c:a','aac'))
+          Encode 'film-av1.mkv' ($video + @('-c:v','libaom-av1','-cpu-used','8','-c:a','aac'))
           $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
           foreach ($f in Get-ChildItem $p -File) {
             $proc = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f.FullName + '"')) -PassThru -Wait
@@ -128,6 +129,26 @@ jobs:
           Pop-Location
           Copy-Item "desktop\installer\Video-Setup-$env:VERSION.exe" Video-Windows.exe
           Copy-Item Video-Windows.exe "Video-Setup-$env:VERSION.exe"
+      - name: Install, verify associations and uninstall
+        shell: pwsh
+        run: |
+          $setup = Resolve-Path Video-Windows.exe
+          $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent installation failed" }
+          $dir = Join-Path $env:ProgramFiles 'Video by Paker'
+          $exe = Join-Path $dir 'player/PakerPlayer.exe'
+          if (!(Test-Path $exe)) { throw "Missing installed player" }
+          $reg = Get-Item 'HKLM:\Software\Classes\PakerVideo.Media\shell\open\command'
+          if ($reg.GetValue('') -ne ('"' + $exe.Replace('/','\') + '" "%1"')) { throw "File activation command mismatch" }
+          $caps = Get-Item 'HKLM:\Software\Paker\Video\Capabilities\FileAssociations'
+          foreach ($ext in @('.mp4','.avi','.vob','.mp3','.flac')) {
+            if ($caps.GetValue($ext) -ne 'PakerVideo.Media') { throw "Association absent: $ext" }
+          }
+          $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
+          $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
+          if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
+          $un = Start-Process (Join-Path $dir 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path 'HKLM:\Software\Classes\PakerVideo.Media')) { throw "Uninstall verification failed" }
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Video-*.exe", if-no-files-found: error }
   android:
