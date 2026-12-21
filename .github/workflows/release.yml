@@ -224,8 +224,18 @@ jobs:
           Copy-Item Video-Windows.exe "Video-Setup-$env:VERSION.exe"
       - name: Install, verify associations and uninstall
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $setup = Resolve-Path Video-Windows.exe
+          $previous = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0) { throw "Cannot resolve previous Windows release" }
+          $oldDir = Join-Path $env:RUNNER_TEMP 'previous-video'
+          New-Item -ItemType Directory -Force $oldDir | Out-Null
+          gh release download $previous --pattern Video-Windows.exe --dir $oldDir
+          if ($LASTEXITCODE -ne 0) { throw "Cannot download previous installer" }
+          $oldInstall = Start-Process (Join-Path $oldDir 'Video-Windows.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($oldInstall.ExitCode -ne 0) { throw "Previous installation failed" }
           $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Silent installation failed" }
           $dir = Join-Path $env:ProgramFiles 'Video by Paker'
@@ -237,6 +247,49 @@ jobs:
           foreach ($ext in @('.mp4','.avi','.vob','.mp3','.flac')) {
             if ($caps.GetValue($ext) -ne 'PakerVideo.Media') { throw "Association absent: $ext" }
           }
+          # Menedżer uses DisplayIcon as the installed executable. Validate the actual launch path, not only decoder smoke CLI.
+          $registered = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerVideo').DisplayIcon.Split(',')[0].Trim('"')
+          if ($registered -ne $exe.Replace('/','\')) { throw "Manager launch target mismatch: $registered" }
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class PakerWindowProbe {
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+          }
+          '@
+          function Wait-VisiblePlayer($process) {
+            for ($i=0; $i -lt 100; $i++) {
+              Start-Sleep -Milliseconds 200
+              $process.Refresh()
+              if ($process.HasExited) { throw "Player exited before showing window: $($process.ExitCode)" }
+              $h = $process.MainWindowHandle
+              if ($h -ne 0 -and [PakerWindowProbe]::IsWindowVisible($h)) {
+                $c = [Text.StringBuilder]::new(256)
+                [void][PakerWindowProbe]::GetClassName($h,$c,$c.Capacity)
+                if ($c.ToString() -like 'WindowsForms*') { return }
+              }
+            }
+            throw "Player did not show a visible WinForms window"
+          }
+          $app = Start-Process $registered -WorkingDirectory (Split-Path $registered) -PassThru
+          try {
+            Wait-VisiblePlayer $app
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw "Player did not close normally" }
+            Write-Host "Manager launch target showed a visible player and closed"
+          } finally { if (!$app.HasExited) { $app.Kill() } }
+          # Check that existing shortcuts pointing to the historical Electron launcher still start the player.
+          $launcher = Join-Path $dir 'Video by Paker.exe'
+          $shell = Start-Process $launcher -WorkingDirectory $dir -PassThru
+          $child = $null
+          try {
+            for ($i=0; $i -lt 100 -and !$child; $i++) { Start-Sleep -Milliseconds 200; $child = Get-Process PakerPlayer -ErrorAction SilentlyContinue | Select-Object -First 1 }
+            if (!$child) { throw "Legacy launcher did not start native player" }
+            Wait-VisiblePlayer $child
+            if (!$child.CloseMainWindow() -or !$child.WaitForExit(15000)) { throw "Launched player did not close normally" }
+            Write-Host "Legacy launcher opened a visible native player"
+          } finally { if ($child -and !$child.HasExited) { $child.Kill() }; if (!$shell.HasExited) { $shell.Kill() } }
           $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
           $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
           if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
@@ -306,6 +359,40 @@ jobs:
             [[ "$old_code" =~ ^[0-9]+$ && "$code" -gt "$old_code" ]]
             echo 'Android signing certificate and increasing versionCode match.'
           elif [[ "$REQUIRE_SIGNING" == true ]]; then exit 1; fi
+      - name: Remove signing material before emulator tests
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/paker.keystore"
+          echo "PAKER_KS_FILE=" >> "$GITHUB_ENV"
+          echo "PAKER_KS_PASS=" >> "$GITHUB_ENV"
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify Android launch after signed update
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          "$sdk/sdkmanager" "emulator" "platform-tools" "$image"
+          echo no | "$sdk/avdmanager" create avd -n video-ci -k "$image" --force
+          "$ANDROID_HOME/emulator/emulator" -avd video-ci -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > /tmp/video-emulator.log 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          timeout 300 adb wait-for-device
+          for i in $(seq 1 90); do
+            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+            sleep 3
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { cat /tmp/video-emulator.log; exit 1; }
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          bash android/test-startup.sh
       - uses: actions/upload-artifact@v4
         with: { name: android, path: Video-Android.apk, if-no-files-found: error }
       - if: always()
