@@ -9,10 +9,11 @@ if (process.isMainFrame) {
       openExternal: url => ipcRenderer.invoke('open-external', String(url)),
       openInBrave: url => ipcRenderer.invoke('open-brave', String(url)),
       openSite: (url,id) => ipcRenderer.invoke('open-site', String(url),String(id)),
+      ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}),
       getAdblock: () => ipcRenderer.invoke('get-adblock'),
       setAdblock: on => ipcRenderer.invoke('set-adblock', !!on),
       retry: () => ipcRenderer.invoke('retry'),
       onAuth: cb => { if (typeof cb !== 'function') return; callback = cb; if (pending) { const q = pending; pending = null; callback(q); } },
     });
-  } else if (here.protocol === 'file:' && here.pathname.endsWith('/offline.html')) contextBridge.exposeInMainWorld('paker', { retry: () => ipcRenderer.invoke('retry') });
+  } else if (here.protocol === 'file:' && here.pathname.endsWith('/offline.html')) contextBridge.exposeInMainWorld('paker', { retry: () => ipcRenderer.invoke('retry'), ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}) });
 }

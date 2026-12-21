@@ -273,23 +273,50 @@ jobs:
             }
             throw "Player did not show a visible WinForms window"
           }
+          function Wait-OnlineWindow {
+            for ($i=0; $i -lt 240; $i++) {
+              Start-Sleep -Milliseconds 250
+              foreach ($p in @(Get-Process 'Video by Paker' -ErrorAction SilentlyContinue)) {
+                $p.Refresh()
+                $h = $p.MainWindowHandle
+                if ($h -ne 0 -and [PakerWindowProbe]::IsWindowVisible($h)) {
+                  $c = [Text.StringBuilder]::new(256)
+                  [void][PakerWindowProbe]::GetClassName($h,$c,$c.Capacity)
+                  if ($c.ToString() -like 'Chrome_WidgetWin*') { return $p }
+                }
+              }
+            }
+            throw "Original online window did not appear"
+          }
           $app = Start-Process $registered -WorkingDirectory (Split-Path $registered) -PassThru
-          try {
-            Wait-VisiblePlayer $app
-            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw "Player did not close normally" }
-            Write-Host "Manager launch target showed a visible player and closed"
-          } finally { if (!$app.HasExited) { $app.Kill() } }
-          # Check that existing shortcuts pointing to the historical Electron launcher still start the player.
-          $launcher = Join-Path $dir 'Video by Paker.exe'
-          $shell = Start-Process $launcher -WorkingDirectory $dir -PassThru
+          $online = $null
           $child = $null
           try {
-            for ($i=0; $i -lt 100 -and !$child; $i++) { Start-Sleep -Milliseconds 200; $child = Get-Process PakerPlayer -ErrorAction SilentlyContinue | Select-Object -First 1 }
-            if (!$child) { throw "Legacy launcher did not start native player" }
+            $online = Wait-OnlineWindow
+            Write-Host "Manager launch target restored original online window"
+            # The explicit local mode must show the native window without replacing the online hub.
+            $launcher = Join-Path $dir 'Video by Paker.exe'
+            $request = Start-Process $launcher -ArgumentList '--local' -WorkingDirectory $dir -PassThru
+            for ($i=0; $i -lt 100 -and !$child; $i++) { Start-Sleep -Milliseconds 200; $child = Get-Process PakerPlayer -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $app.Id } | Select-Object -First 1 }
+            if (!$child) { throw "Local command did not start native player" }
             Wait-VisiblePlayer $child
-            if (!$child.CloseMainWindow() -or !$child.WaitForExit(15000)) { throw "Launched player did not close normally" }
-            Write-Host "Legacy launcher opened a visible native player"
-          } finally { if ($child -and !$child.HasExited) { $child.Kill() }; if (!$shell.HasExited) { $shell.Kill() } }
+            if ($online.HasExited) { throw "Opening local player closed online hub" }
+            if (!$child.CloseMainWindow() -or !$child.WaitForExit(15000)) { throw "Local player did not close normally" }
+            if (!$online.CloseMainWindow() -or !$online.WaitForExit(20000)) { throw "Online hub did not close normally" }
+            Write-Host "Online hub preserved while native player opens and closes"
+          } finally {
+            if ($child -and !$child.HasExited) { $child.Kill() }
+            if ($online -and !$online.HasExited) { $online.Kill() }
+            if (!$app.HasExited) { $app.Kill() }
+          }
+          # Historical Electron shortcut still opens the online hub by default.
+          $shell = Start-Process (Join-Path $dir 'Video by Paker.exe') -WorkingDirectory $dir -PassThru
+          $online = $null
+          try {
+            $online = Wait-OnlineWindow
+            if (!$online.CloseMainWindow() -or !$online.WaitForExit(20000)) { throw "Legacy online window did not close normally" }
+            Write-Host "Legacy launcher opened original online hub"
+          } finally { if ($online -and !$online.HasExited) { $online.Kill() }; if (!$shell.HasExited) { $shell.Kill() } }
           $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
           $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
           if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
