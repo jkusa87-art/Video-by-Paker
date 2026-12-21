@@ -286,7 +286,9 @@ jobs:
                 }
               }
             }
-            throw "Original online window did not appear"
+            Get-Process "Video by Paker",PakerPlayer -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,MainWindowHandle,MainWindowTitle | Format-Table | Out-Host
+          foreach ($n in @("Video by Paker","video-by-paker")) { $log = Join-Path $env:APPDATA "$n/startup.log"; if (Test-Path $log) { Get-Content $log } }
+          throw "Original online window did not appear"
           }
           $app = Start-Process $registered -WorkingDirectory (Split-Path $registered) -PassThru
           $online = $null

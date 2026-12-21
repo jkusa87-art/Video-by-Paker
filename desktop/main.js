@@ -13,6 +13,7 @@ const BASE = S.BASE;
 const SCHEME = 'paker-video';
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
 let win = null, attempt = null, pending = null;
+function startupNote(message) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'startup.log'), String(message) + '\n'); } catch { /* diagnostic only */ } }
 const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
 const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
 const retryTrusted = e => trusted(e) || (win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
@@ -167,12 +168,15 @@ function closeOnlineWindows() {
 }
 
 function createWindow() {
+  startupNote('creating online window');
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
-    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: process.platform !== 'win32',
+    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: process.platform !== 'win32', show: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
+  win.show();
+  startupNote('online window shown');
   win.loadURL(BASE).catch(() => {});
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
   win.webContents.setWindowOpenHandler(({ url }) => { if (S.mainPage(win.webContents.getURL())) external(url); return { action: 'deny' }; });
@@ -231,18 +235,28 @@ else {
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
   ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
   app.whenReady().then(async () => {
+    try { fs.writeFileSync(path.join(app.getPath('userData'), 'startup.log'), 'start\n'); } catch { /* diagnostic only */ }
     if (localLaunch(process.argv) && startLocalPlayer(process.argv.slice(1))) { app.quit(); return; }
     const pl=app.getLocale().startsWith('pl');
     const menuItems=[{label:pl?'Blokuj reklamy':'Block ads',type:'checkbox',checked:readSettings().adblock!==false,click:item=>setAdblockState(item.checked)},{role:'quit'}];
     if(process.platform==='win32') menuItems.unshift({label:pl?'Odtwarzacz lokalny':'Local player',click:()=>startLocalPlayer()});
     Menu.setApplicationMenu(Menu.buildFromTemplate([{label:pl?'Multimedia':'Media',submenu:menuItems}]));
-    // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
-    const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
-    await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
-    if (widevine) await Promise.race([widevine, new Promise((r) => setTimeout(r, 15000))]);
+    startupNote('ready');
+    // Baseline/cached filters install synchronously before the first navigation;
+    // fetching updates must never delay the application window.
+    const refresh = startAdBlock();
+    refresh.catch(() => startupNote('adblock refresh failed'));
     session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
     session.defaultSession.setPermissionCheckHandler((wc, permission) => !!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
     createWindow();
+    // Widevine provisioning runs independently; an unavailable component must
+    // not prevent YouTube or other services from opening the main window.
+    Promise.resolve().then(() => electron.components?.whenReady?.()).catch(() => startupNote('DRM component unavailable'));
+  }).catch(err => {
+    startupNote('startup error: ' + (err?.name || 'Error'));
+    console.error('Video startup failed:', err);
+    try { electron.dialog.showErrorBox(title(), app.getLocale().startsWith('pl') ? 'Nie udało się uruchomić okna online. Spróbuj ponownie.' : 'The online window could not start. Please retry.'); } catch { /* no UI */ }
+    app.quit();
   });
   app.on('window-all-closed', () => app.quit());
 }
