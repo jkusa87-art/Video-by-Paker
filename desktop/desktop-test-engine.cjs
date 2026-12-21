@@ -1,0 +1,11 @@
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const {FiltersEngine, Request}=require('@ghostery/adblocker');
+const engine=FiltersEngine.parse(fs.readFileSync(__dirname+'/adblock-baseline.txt','utf8'));
+const match=url=>engine.match(Request.fromRawDetails({url,sourceUrl:'https://www.youtube.com/embed/example',type:'script'})).match;
+assert.equal(match('https://googleads.g.doubleclick.net/pagead/id'),true);
+assert.equal(match('https://www.googlesyndication.com/pagead/test.js'),true);
+assert.equal(match('https://www.youtube.com/s/player/example.js'),false);
+assert.equal(match('https://rr1.googlevideo.com/videoplayback'),false);
+assert.equal(match('https://notdoubleclick.net/item'),false);
+console.log('Packaged ad filtering baseline verified');

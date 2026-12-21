@@ -49,66 +49,81 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
 function writeSettings(o) { try { fs.writeFileSync(settingsFile(), JSON.stringify(o)); } catch { /* brak zapisu */ } }
 let engine;
+let adblockEnabled = true;
 const filtered = new WeakSet();
 function filterSite(ses) {
-  if (!engine || filtered.has(ses)) return;
-  // Ghostery rejestruje globalne IPC tylko raz w sesji domyslnej.
+  if (filtered.has(ses)) return;
   const urls = { urls: ['<all_urls>'] };
-  ses.webRequest.onBeforeRequest(urls, (d, cb) => engine.onBeforeRequest(d, cb));
-  ses.webRequest.onHeadersReceived(urls, (d, cb) => engine.onHeadersReceived(d, cb));
+  ses.webRequest.onBeforeRequest(urls, (d, cb) => {
+    if (!adblockEnabled || !engine) return cb({cancel:false});
+    return engine.onBeforeRequest(d, cb);
+  });
+  ses.webRequest.onHeadersReceived(urls, (d, cb) => {
+    if (!adblockEnabled || !engine) return cb({responseHeaders:d.responseHeaders});
+    return engine.onHeadersReceived(d, cb);
+  });
   filtered.add(ses);
 }
+function syncAdblock() {
+  if (!engine) return;
+  const primary = session.defaultSession;
+  // Only the primary session uses Ghostery's cosmetic IPC; secondary isolated
+  // sessions use network filtering to avoid duplicate global IPC handlers.
+  if (primary.registerPreloadScript) {
+    if (adblockEnabled && !engine.isBlockingEnabled(primary)) engine.enableBlockingInSession(primary);
+    else if (!adblockEnabled && engine.isBlockingEnabled(primary)) engine.disableBlockingInSession(primary);
+  } else filterSite(primary);
+  for (const w of siteWins.values()) if (!w.isDestroyed()) filterSite(w.webContents.session);
+}
+function setAdblockState(on) {
+  adblockEnabled = !!on;
+  const o = readSettings(); o.adblock = adblockEnabled; writeSettings(o);
+  syncAdblock();
+  return adblockEnabled;
+}
+function installAdblock(next) {
+  const primary = session.defaultSession;
+  if (engine && engine !== next && engine.isBlockingEnabled(primary)) engine.disableBlockingInSession(primary);
+  engine = next;
+  syncAdblock();
+}
 async function startAdBlock() {
-  if (readSettings().adblock === false) return; // wyłączone w ustawieniach
+  adblockEnabled = readSettings().adblock !== false;
   try {
     const primary = session.defaultSession;
     const skipFile = path.join(__dirname, 'skip-ads.js');
-    if (primary.registerPreloadScript) {
-      primary.registerPreloadScript({ type: 'frame', filePath: skipFile });
-    } else {
-      primary.setPreloads([...primary.getPreloads(), skipFile]);
-    }
+    if (primary.registerPreloadScript) primary.registerPreloadScript({ type: 'frame', filePath: skipFile });
+    else primary.setPreloads([...primary.getPreloads(), skipFile]);
     const { ElectronBlocker } = require('@ghostery/adblocker-electron');
     const file = path.join(app.getPath('userData'), 'adblock-engine-v2.bin');
-    // AdGuard Base includes EasyList. Fall back to EasyList if unavailable.
+    let cached = false, fresh = false;
+    try {
+      const st = fs.statSync(file);
+      installAdblock(ElectronBlocker.deserialize(fs.readFileSync(file)));
+      cached = true; fresh = Date.now() - st.mtimeMs < 12 * 3600e3;
+    } catch { /* start with locally packaged rules */ }
+    if (!cached) installAdblock(ElectronBlocker.parse(fs.readFileSync(path.join(__dirname,'adblock-baseline.txt'),'utf8')));
+    if (fresh) return;
     const U = 'https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/';
     const base = 'https://filters.adtidy.org/extension/ublock/filters/2.txt';
+    const easylist = 'https://easylist.to/easylist/easylist.txt';
+    const easyprivacy = 'https://easylist.to/easylist/easyprivacy.txt';
+    async function checkedFetch(url) {
+      const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
+      if (!response.ok) throw new Error('Filter list HTTP ' + response.status);
+      const body = await response.text();
+      if (body.length < 1000 || body.length > 20000000 || /^\\s*</.test(body)) throw new Error('Invalid filter list');
+      return new Response(body);
+    }
     async function fetchList(url) {
-      if (url !== base) return fetch(url, { signal: AbortSignal.timeout(20000) });
-      try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-        if (response.ok) {
-          const body = await response.text();
-          if (body.length > 100000 && body.slice(0, 1000).includes('AdGuard Base')) return new Response(body);
-        }
-      } catch { /* use fallback */ }
-      return fetch(U + 'thirdparties/easylist.txt', { signal: AbortSignal.timeout(15000) });
+      if (url !== base) return checkedFetch(url);
+      try { return await checkedFetch(base); } catch { return checkedFetch(easylist); }
     }
-    const LISTS = [U + 'filters/filters.txt', U + 'filters/quick-fixes.txt', U + 'filters/unbreak.txt', U + 'filters/badware.txt', base];
-    let blocker = null;
-    const previous = path.join(app.getPath('userData'), 'adblock-engine.bin');
-    try { // zapisany silnik używamy do 12 godzin, potem listy pobierają się na nowo
-      const st = fs.statSync(file);
-      if (Date.now() - st.mtimeMs < 12 * 3600e3) blocker = ElectronBlocker.deserialize(fs.readFileSync(file));
-    } catch { /* brak zapisu */ }
-    if (!blocker) {
-      try {
-        blocker = await ElectronBlocker.fromLists(fetchList, LISTS);
-        try { fs.writeFileSync(file, blocker.serialize()); } catch { /* brak zapisu */ }
-      } catch {
-        try { blocker = ElectronBlocker.deserialize(fs.readFileSync(file)); } catch { /* brak zapisu */ }
-        if (!blocker) {
-          try { blocker = ElectronBlocker.deserialize(fs.readFileSync(previous)); }
-          catch { blocker = await ElectronBlocker.fromPrebuiltAdsOnly(fetch); }
-        }
-      }
-    }
-    engine = blocker;
-    for (const w of siteWins.values()) {
-      if (!w.isDestroyed()) filterSite(w.webContents.session);
-    }
-    if (primary.registerPreloadScript) blocker.enableBlockingInSession(primary);
-    else filterSite(primary);
+    try {
+      const next = await ElectronBlocker.fromLists(fetchList,[U+'filters/filters.txt',U+'filters/quick-fixes.txt',U+'filters/unbreak.txt',U+'filters/badware.txt',base,easyprivacy]);
+      installAdblock(next);
+      try { fs.writeFileSync(file, next.serialize()); } catch { /* cache unavailable */ }
+    } catch (e) { console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
   } catch (e) { console.warn('Adblock:', e.message); }
 }
 
@@ -203,12 +218,16 @@ else {
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
-  ipcMain.handle('get-adblock', e => trusted(e) && readSettings().adblock !== false);
-  ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; const o = readSettings(); o.adblock = !!on; writeSettings(o); });
+  ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
+  ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\\.)?youtube(-nocookie)?\\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
+  ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
   ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
   app.whenReady().then(async () => {
     if (localLaunch(process.argv) && startLocalPlayer(process.argv.slice(1))) { app.quit(); return; }
-    if (process.platform === 'win32') Menu.setApplicationMenu(Menu.buildFromTemplate([{label: app.getLocale().startsWith('pl') ? 'Multimedia' : 'Media',submenu:[{label: app.getLocale().startsWith('pl') ? 'Odtwarzacz lokalny' : 'Local player',click:()=>startLocalPlayer()},{role:'quit'}]}]));
+    const pl=app.getLocale().startsWith('pl');
+    const menuItems=[{label:pl?'Blokuj reklamy':'Block ads',type:'checkbox',checked:readSettings().adblock!==false,click:item=>setAdblockState(item.checked)},{role:'quit'}];
+    if(process.platform==='win32') menuItems.unshift({label:pl?'Odtwarzacz lokalny':'Local player',click:()=>startLocalPlayer()});
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{label:pl?'Multimedia':'Media',submenu:menuItems}]));
     // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
     const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
     await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);

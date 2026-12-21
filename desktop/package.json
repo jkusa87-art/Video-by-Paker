@@ -11,8 +11,8 @@
     "dist:win": "electron-builder --win dir"
   },
   "devDependencies": {
-    "electron": "github:castlabs/electron-releases#v35.7.5+wvcus",
-    "electron-builder": "^25.1.8"
+    "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "io.github.jkusa87art.video",
@@ -24,7 +24,8 @@
       "offline.html",
       "icon.png",
       "build/icon.png",
-      "security.js"
+      "security.js",
+      "adblock-baseline.txt"
     ],
     "protocols": [
       {
@@ -47,9 +48,12 @@
       "artifactName": "Video-Linux.${ext}"
     },
     "electronDist": "node_modules/electron/dist",
-    "electronVersion": "35.7.5"
+    "electronVersion": "45.5.0"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.20.3"
+  },
+  "overrides": {
+    "tar": "8.1.12"
   }
 }
