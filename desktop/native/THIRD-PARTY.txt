@@ -6,4 +6,9 @@ VideoLAN.LibVLC.Windows 3.0.24: binary package of VideoLAN VLC / LibVLC.
 Source: https://code.videolan.org/videolan/vlc
 Source archive: https://get.videolan.org/vlc/3.0.24/vlc-3.0.24.tar.xz
 Package: https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24
+VideoLAN.LibVLC.Windows.GPL 3.0.24: GPL-2.0-or-later; only the official DVD navigation/read plugins are copied from this matching package.
+Package: https://www.nuget.org/packages/VideoLAN.LibVLC.Windows.GPL/3.0.24
+Packaging source: https://code.videolan.org/videolan/libvlc-nuget
+DVD library upstream sources: https://code.videolan.org/videolan/libdvdnav and https://code.videolan.org/videolan/libdvdread
+No CSS decryption module is added. Unencrypted DVD-Video is the intended target.
 These libraries are dynamically linked, independently replaceable. Their accompanying license files and plugin licenses apply; this application is GPL-3.0. Do not remove library copyright notices. No separate commercial codec pack is part of this release.
