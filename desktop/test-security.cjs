@@ -1,16 +1,20 @@
 'use strict';
 const assert = require('node:assert/strict');
 const S = require('./security');
+assert.equal(S.BASE, 'https://pakersoft.com/wideo/');
 assert(S.mainPage(S.BASE));
+assert(!S.mainPage('https://jkusa87-art.github.io/wideo/'));
+for (const url of ['https://pakersoft.com/', 'https://pakersoft.com/wideo/auth.html','https://pakersoft.com.evil.test/wideo/','https://evil@pakersoft.com/wideo/','https://pakersoft.com:444/wideo/','http://pakersoft.com/wideo/']) assert(!S.mainPage(url),url);
 assert(S.mainPage(S.BASE+'index.html?v=123'));
 for (const url of ['http://jkusa87-art.github.io/wideo/','https://jkusa87-art.github.io/','https://jkusa87-art.github.io/wideo/auth.html','https://jkusa87-art.github.io/wideo/../','https://jkusa87-art.github.io.evil.test/wideo/','https://evil@jkusa87-art.github.io/wideo/','https://jkusa87-art.github.io:444/wideo/','file:///wideo/index.html']) assert(!S.mainPage(url),url);
 for (const [id, host] of Object.entries(S.SITE_HOSTS)) { assert(S.siteAllowed('https://www.'+host+'/',id)); assert(!S.siteAllowed('https://'+host+'.evil.test/',id)); }
 assert(!S.siteAllowed('https://www.netflix.com/','twitch'));
 assert(!S.siteAllowed('https://www.netflix.com/','__proto__'));
 const state = 'desktop.'+'a'.repeat(64), now=123456;
-const u = 'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({state,redirect_uri:S.BASE+'auth.html',response_type:'token',scope:'https://www.googleapis.com/auth/youtube.readonly',client_id:'test-client'});
+const u = 'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({state,redirect_uri:S.AUTH_REDIRECT,response_type:'token',scope:'https://www.googleapis.com/auth/youtube.readonly',client_id:'test-client'});
 const a = S.authStart(u,now); assert.deepEqual(a,{state,at:now});
 assert(!S.authStart(u+'&state='+state,now));
+assert(!S.authStart(u.replace(encodeURIComponent(S.AUTH_REDIRECT),encodeURIComponent('https://pakersoft.com.evil.test/wideo/auth.html')),now));
 assert(!S.authStart(u.replace('desktop.','android.'),now));
 assert(!S.authStart(u.replace('accounts.google.com','accounts.google.com.evil.test'),now));
 const cb='paker-video://auth?'+new URLSearchParams({state,access_token:'test-only',expires_in:'3600'});

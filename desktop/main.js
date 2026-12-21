@@ -195,26 +195,52 @@ function createWindow() {
   mainWindow.on('page-title-updated', (e) => { e.preventDefault(); if (alive()) mainWindow.setTitle(title()); });
   win.show();
   startupNote('online window shown');
-  win.loadURL(BASE).catch(() => {});
+  // Install handlers before starting navigation. A rejected redirect/load must never leave a blank window.
+  let loadEpoch = 0, hubTimer = null;
+  function showOffline(reason, epoch = loadEpoch) {
+    if (!alive() || epoch !== loadEpoch) return;
+    loadEpoch++; clearTimeout(hubTimer);
+    startupNote('online fallback: ' + reason);
+    contents.stop();
+    mainWindow.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
+  }
+  function openHub() {
+    if (!alive()) return;
+    const epoch = ++loadEpoch; clearTimeout(hubTimer);
+    hubTimer = setTimeout(() => showOffline('timeout', epoch), 20000);
+    mainWindow.loadURL(BASE).catch(() => showOffline('navigation-rejected', epoch));
+  }
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
   win.webContents.setWindowOpenHandler(({ url }) => { if (alive() && S.mainPage(contents.getURL())) external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {
     if (S.mainPage(url)) return;
     e.preventDefault();
   });
-  win.webContents.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (isMainFrame && !S.mainPage(url)) e.preventDefault(); });
+  win.webContents.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (isMainFrame && !S.mainPage(url)) { e.preventDefault(); showOffline('unexpected-redirect'); } });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
-    if (alive() && isMain && code !== -3 && S.mainPage(url)) mainWindow.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
+    if (alive() && isMain && code !== -3 && S.mainPage(url)) showOffline('load-failed');
   });
-  win.webContents.on('did-finish-load', () => {
-    if (alive() && pending && S.mainPage(contents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
+  win.webContents.on('did-finish-load', async () => {
+    if (!alive() || !S.mainPage(contents.getURL())) return;
+    const epoch = loadEpoch;
+    try {
+      const rendered = await contents.executeJavaScript("Boolean(document.querySelector('#app #sf') && document.querySelector('#nav') && document.querySelector('#main'))");
+      if (!alive() || epoch !== loadEpoch) return;
+      if (!rendered) { showOffline('hub-not-rendered', epoch); return; }
+      clearTimeout(hubTimer); startupNote('online hub DOM verified');
+      if (pending) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
+    } catch { showOffline('renderer-check-failed', epoch); }
   });
+  win.webContents.on('render-process-gone', () => showOffline('renderer-stopped'));
+  mainWindow.on('paker-retry-online', openHub);
+  openHub();
   mainWindow.on('close', event => {
     // No editable documents here: a page must not veto an explicit close.
     // Avoid synchronous storage flush and nested native window destruction
     // inside the Windows close callback; Chromium persists session data itself.
     if (!closing) {
       closing = true;
+      clearTimeout(hubTimer);
       shuttingDown = true;
       filterRefreshAbort?.abort();
       startupNote('main window close requested');
@@ -275,7 +301,8 @@ else {
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
   ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\\.)?youtube(-nocookie)?\\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
-  ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
+  ipcMain.handle('retry', e => { if (retryTrusted(e)) win.emit('paker-retry-online'); });
+  ipcMain.handle('open-online-external', e => { if (retryTrusted(e)) return external(BASE); return false; });
   app.whenReady().then(async () => {
     try { fs.writeFileSync(path.join(app.getPath('userData'), 'startup.log'), 'start\n'); } catch { /* diagnostic only */ }
     if (localLaunch(process.argv) && startLocalPlayer(process.argv.slice(1))) { app.quit(); return; }

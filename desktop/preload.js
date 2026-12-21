@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 if (process.isMainFrame) {
   const here = new URL(location.href);
-  if (here.origin === 'https://jkusa87-art.github.io' && ['/wideo/', '/wideo/index.html'].includes(here.pathname)) {
+  if (here.origin === 'https://pakersoft.com' && ['/wideo/', '/wideo/index.html'].includes(here.pathname)) {
     let callback = null, pending = null;
     ipcRenderer.on('auth', (_event, q) => { if (typeof q !== 'string') return; if (callback) callback(q); else pending = q; });
     contextBridge.exposeInMainWorld('paker', {
@@ -15,5 +15,5 @@ if (process.isMainFrame) {
       retry: () => ipcRenderer.invoke('retry'),
       onAuth: cb => { if (typeof cb !== 'function') return; callback = cb; if (pending) { const q = pending; pending = null; callback(q); } },
     });
-  } else if (here.protocol === 'file:' && here.pathname.endsWith('/offline.html')) contextBridge.exposeInMainWorld('paker', { retry: () => ipcRenderer.invoke('retry'), ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}) });
+  } else if (here.protocol === 'file:' && here.pathname.endsWith('/offline.html')) contextBridge.exposeInMainWorld('paker', { retry: () => ipcRenderer.invoke('retry'), openOnline: () => ipcRenderer.invoke('open-online-external'), ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}) });
 }
