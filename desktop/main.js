@@ -144,8 +144,19 @@ async function startAdBlock() {
 
 // Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
 const siteWins = new Map();
+// Serwisy z DRM: na Windows i macOS serwer licencji wymaga podpisu VMP (plik .sig obok programu).
+// Bez podpisu film otwiera się w oknie Edge (tryb aplikacji), gdzie DRM działa zawsze.
+const vmpSigned = () => process.platform === 'linux' || fs.existsSync(process.execPath + '.sig');
+function openDrmBrowser(url) {
+  const env = process.env, exe = process.platform === 'win32' && [env['PROGRAMFILES(X86)'], env.PROGRAMFILES, env.LOCALAPPDATA].filter(Boolean)
+    .map(d => path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find(f => fs.existsSync(f));
+  const fallback = () => shell.openExternal(url).catch(() => {});
+  if (!exe) { fallback(); return; }
+  try { const c = spawn(exe, ['--app=' + url], { detached: true, stdio: 'ignore' }); c.on('error', fallback); c.unref(); } catch { fallback(); }
+}
 function openSite(url, id) {
   if (shuttingDown || !S.siteAllowed(url, id)) return;
+  if (S.needsDrm(id) && !vmpSigned()) { openDrmBrowser(S.httpsUrl(url).href); return; }
   const old = siteWins.get(id);
   if (old && !old.isDestroyed()) { if (old.isMinimized()) old.restore(); old.focus(); return; }
   const w = new BrowserWindow({
@@ -163,8 +174,10 @@ function openSite(url, id) {
   w.webContents.on('will-navigate', blockOther);
   w.webContents.on('will-redirect', (e, u, _inPlace, isMainFrame) => { if (isMainFrame) blockOther(e, u); });
   const ses = w.webContents.session;
-  ses.setPermissionRequestHandler((wc, permission, cb) => cb(false));
-  ses.setPermissionCheckHandler(() => false);
+  // mediaKeySystem: odtwarzanie treści chronionych; pozostałe uprawnienia są odrzucane.
+  const sitePermission = p => p === 'fullscreen' || (p === 'mediaKeySystem' && S.needsDrm(id));
+  ses.setPermissionRequestHandler((wc, permission, cb) => cb(sitePermission(permission)));
+  ses.setPermissionCheckHandler((wc, permission) => sitePermission(permission));
   w.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft' && w.webContents.navigationHistory.canGoBack()) { w.webContents.navigationHistory.goBack(); e.preventDefault(); }
   });

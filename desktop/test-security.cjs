@@ -24,3 +24,5 @@ assert(!S.authCallback(cb,a,now+S.TTL+1));
 assert(!S.authCallback(cb,a,now-1));
 for(const bad of [cb+'&state='+state,cb.replace(state,'desktop.'+'b'.repeat(64)),cb.replace('3600','0'),cb.replace('test-only','test%20only'),cb.replace('//auth','//auth.evil.test'),cb+'#fragment']) assert(!S.authCallback(bad,a,now+1),bad);
 console.log('Native URL and OAuth tests passed');
+for (const id of ['netflix','hbomax','disney','prime']) assert.equal(S.needsDrm(id), true);
+for (const id of ['twitch','cda','constructor','']) assert.equal(S.needsDrm(id), false);

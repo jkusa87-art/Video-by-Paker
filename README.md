@@ -36,7 +36,7 @@ Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/S
 Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z listami EasyList/uBlock), który działa w oknie programu razem z odtwarzaczem YouTube. Wersja na Androida ma prosty filtr żądań reklamowych. Skuteczność zależy od YouTube, który zmienia swój kod, więc listy trzeba odświeżać (komputer robi to sam).
 
 ## Serwisy
-Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Serwisy z DRM mogą się nie odtwarzać w oknie programu (zwykły Electron i część WebView nie mają pełnego Widevine); do tego służy przycisk ↗ (przeglądarka systemowa) albo oficjalna aplikacja serwisu.
+Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Na Windows Netflix, HBO Max, Disney+ i Prime Video otwierają się w oknie Microsoft Edge, bo do odtwarzania w oknie programu potrzebny jest podpis VMP wydania.
 
 ## Wygoda
 

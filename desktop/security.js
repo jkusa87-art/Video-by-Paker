@@ -6,6 +6,8 @@ const AUTH_REDIRECT = 'https://jkusa87-art.github.io/wideo/auth.html';
 const ORIGIN = new URL(BASE).origin;
 const TTL = 10 * 60 * 1000;
 const SITE_HOSTS = Object.freeze({ twitch:'twitch.tv', vimeo:'vimeo.com', dailymotion:'dailymotion.com', peertube:'sepiasearch.org', archive:'archive.org', tvp:'tvp.pl', cda:'cda.pl', player:'player.pl', netflix:'netflix.com', hbomax:'hbomax.com', disney:'disneyplus.com', prime:'primevideo.com' });
+const DRM_SITES = new Set(['netflix', 'hbomax', 'disney', 'prime']);
+const needsDrm = id => DRM_SITES.has(id);
 function httpsUrl(value) {
   if (typeof value !== 'string' || value.length > 16384 || /[\s\u0000-\u001f\u007f\\]/.test(value)) return null;
   try {
@@ -42,4 +44,4 @@ function authCallback(value, attempt, now = Date.now()) {
     return new URLSearchParams({access_token:token,state:attempt.state,expires_in:String(Math.min(+secs,3600))}).toString();
   } catch { return null; }
 }
-module.exports = { BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
+module.exports = { needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
