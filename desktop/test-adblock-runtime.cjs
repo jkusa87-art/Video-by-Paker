@@ -59,6 +59,17 @@ app.whenReady().then(async()=>{
   assert.equal(vm.runInContext('setAdblockState(true)',scope),true);
   await probe(primary,true); await probe(secondary,true);
   console.log('Actual Electron ad request filtering and enable/disable verified in both sessions');
+  // Minimize does not destroy a service window; close the main owned set
+  // with the exact production helper, and confirm the secondary is gone.
+  secondary.minimize();
+  assert.equal(secondary.isDestroyed(),false);
+  const lifecycleStart=source.indexOf('function closeOnlineWindows()');
+  const lifecycleEnd=source.indexOf('function createWindow()',lifecycleStart);
+  assert.ok(lifecycleStart>=0 && lifecycleEnd>lifecycleStart);
+  vm.runInContext(source.slice(lifecycleStart,lifecycleEnd)+'\ncloseOnlineWindows();',scope);
+  assert.ok(secondary.isDestroyed());
+  assert.equal(siteWins.size,0);
+  console.log('Online child windows closed; minimization did not destroy the window');
   clearTimeout(timer);
-  primary.destroy();secondary.destroy();server.close();app.exit(0);
+  primary.destroy();server.close();app.exit(0);
 }).catch(err=>{console.error(err);clearTimeout(timer);server.close();app.exit(1);});

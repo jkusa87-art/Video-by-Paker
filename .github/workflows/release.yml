@@ -199,6 +199,15 @@ jobs:
             if ($proc.ExitCode -ne 0) { throw "Playback test failed: $($f.Name), exit $($proc.ExitCode)" }
             Write-Host "Playback passed: $($f.Name)"
           }
+      - name: Verify native minimize and close lifecycle
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $sample = Join-Path $env:RUNNER_TEMP 'Paker media tests/audio.wav'
+          $proc = Start-Process $exe -ArgumentList @('--smoke-lifecycle', ('"' + $sample + '"')) -PassThru
+          if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw "Native window did not close" }
+          if ($proc.ExitCode -ne 0) { throw "Native minimize/play/close probe failed: $($proc.ExitCode)" }
+          Write-Host "Native minimize continues playback and close exits"
       - name: Build installer (NSIS)
         shell: pwsh
         env:

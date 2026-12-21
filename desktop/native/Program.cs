@@ -14,14 +14,19 @@ internal static class Program
             Core.Initialize();
             if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1), false);
             if (args.Length > 1 && args[0] == "--smoke-dvd") return Smoke(args.Skip(1), true);
+            bool lifecycle = args.Length == 2 && args[0] == "--smoke-lifecycle";
             ApplicationConfiguration.Initialize();
-            using var lib = new LibVLC("--no-metadata-network-access", "--no-video-title-show");
+            using var lib = lifecycle
+                ? new LibVLC("--no-metadata-network-access", "--vout=dummy", "--aout=dummy", "--avcodec-hw=none")
+                : new LibVLC("--no-metadata-network-access", "--no-video-title-show");
             using var window = new PlayerWindow(lib);
-            window.Shown += (_, _) => window.OpenFiles(args);
+            int lifecycleExit = 7;
+            if (lifecycle) window.Shown += (_, _) => window.ProbeLifecycle(args[1], code => lifecycleExit = code);
+            else window.Shown += (_, _) => window.OpenFiles(args);
             Application.Run(window);
-            return 0;
+            return lifecycle ? lifecycleExit : 0;
         } catch (Exception ex) {
-            if (args.FirstOrDefault() is "--smoke-test" or "--smoke-dvd") return 2;
+            if (args.FirstOrDefault() is "--smoke-test" or "--smoke-dvd" or "--smoke-lifecycle") return 2;
             MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
@@ -222,6 +227,25 @@ internal sealed class PlayerWindow : Form
     void Online(){
         string exe=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Video by Paker.exe"));
         try { Process.Start(new ProcessStartInfo(exe,"--online"){UseShellExecute=false}); }catch(Exception ex){MessageBox.Show(this,ex.Message);}
+    }
+    // Automated Windows UI probe: real media decoding with a dummy output,
+    // ensure playback time continues across minimize and Close ends the form.
+    internal async void ProbeLifecycle(string path, Action<int> finish)
+    {
+        int result = 7;
+        try {
+            OpenFiles(new[]{Path.GetFullPath(path)});
+            var watch = Stopwatch.StartNew();
+            while(player.Time < 250 && watch.Elapsed.TotalSeconds < 12 && player.State != VLCState.Error) await Task.Delay(50);
+            long before = player.Time;
+            if (before >= 250 && player.State == VLCState.Playing) {
+                WindowState = FormWindowState.Minimized;
+                watch.Restart();
+                while(player.Time < before+500 && watch.Elapsed.TotalSeconds < 5 && player.State != VLCState.Error) await Task.Delay(50);
+                if (WindowState == FormWindowState.Minimized && player.Time >= before+500 && player.State == VLCState.Playing) result=0;
+            }
+        } catch { result=7; }
+        finally { finish(result); Close(); }
     }
     protected override void OnFormClosing(FormClosingEventArgs e){ closing=true;timer.Stop();player.Stop();view.MediaPlayer=null;media?.Dispose();media=null;player.Dispose();timer.Dispose();base.OnFormClosing(e); }
 }
