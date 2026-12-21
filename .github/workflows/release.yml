@@ -348,7 +348,9 @@ jobs:
                 $h = [PakerWindowProbe]::FindOnlineWindow([uint32]$p.Id)
                 if ($h -ne [IntPtr]::Zero) {
                   $script:onlineHwnd = $h
-                  Write-Host "Verified titled online window: pid=$($p.Id) hwnd=$h path=$($p.Path)"
+                  $readyLogs = @("Video by Paker","video-by-paker") | ForEach-Object { Join-Path $env:APPDATA "$_/startup.log" } | Where-Object { (Test-Path $_) -and (Get-Item $_).LastWriteTimeUtc -ge $p.StartTime.ToUniversalTime().AddSeconds(-1) -and (Select-String -Path $_ -Pattern "^online hub DOM verified$" -Quiet) }
+                  if (!$readyLogs) { continue }
+                  Write-Host "Verified titled online window and rendered hub DOM: pid=$($p.Id) hwnd=$h path=$($p.Path)"
                   return $p
                 }
               }

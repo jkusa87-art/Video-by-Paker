@@ -1,5 +1,8 @@
 'use strict';
-const BASE = 'https://jkusa87-art.github.io/wideo/';
+const BASE = 'https://pakersoft.com/wideo/';
+// OAuth client was registered before the domain migration; the old callback
+// redirects to the canonical page. Keep exact registered URI; do not broaden trust.
+const AUTH_REDIRECT = 'https://jkusa87-art.github.io/wideo/auth.html';
 const ORIGIN = new URL(BASE).origin;
 const TTL = 10 * 60 * 1000;
 const SITE_HOSTS = Object.freeze({ twitch:'twitch.tv', vimeo:'vimeo.com', dailymotion:'dailymotion.com', peertube:'sepiasearch.org', archive:'archive.org', tvp:'tvp.pl', cda:'cda.pl', player:'player.pl', netflix:'netflix.com', hbomax:'hbomax.com', disney:'disneyplus.com', prime:'primevideo.com' });
@@ -24,7 +27,7 @@ function authStart(value, now = Date.now()) {
   const p = u.searchParams;
   if (['state','redirect_uri','response_type','scope','client_id'].some(k=>p.getAll(k).length!==1)) return null;
   const state = p.get('state');
-  if (!/^desktop\.[0-9a-f]{64}$/.test(state) || p.get('redirect_uri') !== BASE+'auth.html' || p.get('response_type') !== 'token' || p.get('scope') !== 'https://www.googleapis.com/auth/youtube.readonly' || !p.get('client_id')) return null;
+  if (!/^desktop\.[0-9a-f]{64}$/.test(state) || p.get('redirect_uri') !== AUTH_REDIRECT || p.get('response_type') !== 'token' || p.get('scope') !== 'https://www.googleapis.com/auth/youtube.readonly' || !p.get('client_id')) return null;
   return {state, at:now};
 }
 function authCallback(value, attempt, now = Date.now()) {
@@ -39,4 +42,4 @@ function authCallback(value, attempt, now = Date.now()) {
     return new URLSearchParams({access_token:token,state:attempt.state,expires_in:String(Math.min(+secs,3600))}).toString();
   } catch { return null; }
 }
-module.exports = { BASE, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
+module.exports = { BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
