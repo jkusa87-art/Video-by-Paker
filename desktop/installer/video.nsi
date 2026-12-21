@@ -261,9 +261,10 @@ Section "Program" SecMain
   ${EndIf}
   SetOutPath "$INSTDIR"
   ; stary interfejs usuwany, by nie zostały nieużywane pliki po aktualizacji
-    Delete "$DESKTOP\Video by Paker.lnk"
   File /r /x "*.pdb" "${SRCDIR}\*.*"
   File "license.txt"
+  ; Remove stale app-owned links from both desktops before creating the new shortcut.
+  ExecWait '"$INSTDIR\${PLAYER}" --cleanup-shortcuts'
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
 
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}" "" "$INSTDIR\${EXE}"
@@ -343,7 +344,9 @@ Section "Program" SecMain
   WriteRegStr HKLM "Software\Paker\Video\Capabilities\FileAssociations" ".ac3" "PakerVideo.Media"
   WriteRegStr HKLM "Software\Classes\.iso\OpenWithProgids" "PakerVideo.Media" ""
   WriteRegStr HKLM "Software\Paker\Video\Capabilities\FileAssociations" ".iso" "PakerVideo.Media"
-  CreateShortCut "$DESKTOP\Video by Paker.lnk" "$INSTDIR\${PLAYER}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Video by Paker"
+  ${IfNot} ${FileExists} "$DESKTOP\Video by Paker.lnk"
+    CreateShortCut "$DESKTOP\Video by Paker.lnk" "$INSTDIR\${PLAYER}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Video by Paker"
+  ${EndIf}
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "$(APPTITLE)"
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${PLAYER},0"
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
@@ -418,7 +421,7 @@ Section "Uninstall"
   DeleteRegValue HKLM "Software\Classes\.ac3\OpenWithProgids" "PakerVideo.Media"
   DeleteRegValue HKLM "Software\Classes\.iso\OpenWithProgids" "PakerVideo.Media"
   DeleteRegKey HKLM "Software\Classes\PakerVideo.Media"
-  Delete "$DESKTOP\Video by Paker.lnk"
+  ExecWait '"$INSTDIR\${PLAYER}" --cleanup-shortcuts'
   DeleteRegKey HKLM "Software\Paker\Video"
   DeleteRegKey HKLM "Software\Classes\paker-video"
   DeleteRegKey HKCU "Software\Classes\paker-video"
