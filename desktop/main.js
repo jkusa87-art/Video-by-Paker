@@ -196,7 +196,7 @@ function startLocalPlayer(args = []) {
   if (!fs.existsSync(exe)) return false;
   const paths = args.filter(a => typeof a === 'string' && path.isAbsolute(a) && !a.startsWith('--') && fs.existsSync(a));
   try {
-    const child = spawn(exe, paths, {detached: true, stdio: 'ignore', windowsHide: true});
+    const child = spawn(exe, paths, {cwd: path.dirname(exe), detached: true, stdio: 'ignore', windowsHide: false});
     child.on('error', () => { if (!win) createWindow(); });
     child.unref();
     return true;

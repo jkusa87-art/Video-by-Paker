@@ -1,7 +1,6 @@
-## Video by Paker 2.0.0 — Windows local player
-- Nowy natywny odtwarzacz Windows, niezależny od strony i logowania, z dołączonym silnikiem libVLC i wtyczkami.
-- Otwieranie plików, katalogów, kolejka, napisy, DVD/VIDEO_TS, Audio CD, sterowanie i pełny ekran; nie gwarantujemy odtwarzania zabezpieczonych płyt.
-- Integracja z Otwórz za pomocą i ustawieniami aplikacji domyślnych Windows (wybór użytkownika).
-- Istniejące funkcje online uruchamiane przyciskiem YouTube / Online.
-- Linux i Android zachowują dotychczasowe funkcje online oraz identyfikatory i podpis aktualizacji. Nowy natywny odtwarzacz dotyczy obecnie Windows.
-- Testy CI obejmują syntetyczne próbki multimediów, nie zastępują prób z fizycznymi napędami CD/DVD ani testów każdego kodeka.
+## Video by Paker 2.0.1 — poprawka uruchamiania
+- Windows: Menedżer Paker i skróty uruchamiają bezpośrednio natywny odtwarzacz; zachowana zgodność dotychczasowego launchera i trybu online.
+- Windows: deinstalacja usuwa własne skróty z bieżącego i wspólnego pulpitu, bez usuwania skrótów innych aplikacji.
+- Android: odporność startu na błędy komponentu WebView, bez osłabiania polityki bezpieczeństwa, komunikat z możliwością ponowienia.
+- Testy wydania obejmują otwarcie widocznego okna z wpisu używanego przez Menedżera, starszego launchera, aktualizację Androida i uruchomienie aktywności w emulatorze.
+- Bez zmian identyfikatora oraz klucza podpisu Androida. Odtwarzanie lokalne pozostaje funkcją Windows. Nie gwarantuje się obsługi chronionych płyt ani blokowania wszystkich reklam YouTube.

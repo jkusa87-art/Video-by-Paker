@@ -3,8 +3,9 @@ Unicode true
 ManifestDPIAware true
 !define APPNAME "Wideo by Paker"
 !define EXE "Video by Paker.exe"
+!define PLAYER "player\PakerPlayer.exe"
 !ifndef VERSION
-  !define VERSION "2.0.0"
+  !define VERSION "2.0.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
@@ -236,7 +237,7 @@ BrandingText "$(APPTITLE) ${VERSION}"
 
 ; Uruchomienie programu na koncie użytkownika (bez uprawnień administratora) – przez Eksploratora.
 Function RunAsUser
-  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${PLAYER}"'
 FunctionEnd
 
 Var FinImg
@@ -260,9 +261,10 @@ Section "Program" SecMain
   ${EndIf}
   SetOutPath "$INSTDIR"
   ; stary interfejs usuwany, by nie zostały nieużywane pliki po aktualizacji
-    Delete "$DESKTOP\Video by Paker.lnk"
   File /r /x "*.pdb" "${SRCDIR}\*.*"
   File "license.txt"
+  ; Remove stale app-owned links from both desktops before creating the new shortcut.
+  ExecWait '"$INSTDIR\${PLAYER}" --cleanup-shortcuts'
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
 
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\${EXE}" "" "$INSTDIR\${EXE}"
@@ -273,7 +275,7 @@ Section "Program" SecMain
   Delete "$SMPROGRAMS\Видео by Paker.lnk"
   Delete "$SMPROGRAMS\Відео by Paker.lnk"
   Delete "$SMPROGRAMS\视频 by Paker.lnk"
-  CreateShortCut "$SMPROGRAMS\$(APPTITLE).lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "$(M_SHORTCUT)"
+  CreateShortCut "$SMPROGRAMS\$(APPTITLE).lnk" "$INSTDIR\${PLAYER}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "$(M_SHORTCUT)"
 
   ; adres paker-video:// – powrót z logowania Google do programu
   WriteRegStr HKLM "Software\Classes\paker-video" "" "URL:Wideo by Paker"
@@ -342,9 +344,11 @@ Section "Program" SecMain
   WriteRegStr HKLM "Software\Paker\Video\Capabilities\FileAssociations" ".ac3" "PakerVideo.Media"
   WriteRegStr HKLM "Software\Classes\.iso\OpenWithProgids" "PakerVideo.Media" ""
   WriteRegStr HKLM "Software\Paker\Video\Capabilities\FileAssociations" ".iso" "PakerVideo.Media"
-  CreateShortCut "$DESKTOP\Video by Paker.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Video by Paker"
+  ${IfNot} ${FileExists} "$DESKTOP\Video by Paker.lnk"
+    CreateShortCut "$DESKTOP\Video by Paker.lnk" "$INSTDIR\${PLAYER}" "" "$INSTDIR\${EXE}" 0 SW_SHOWNORMAL "" "Video by Paker"
+  ${EndIf}
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayName" "$(APPTITLE)"
-  WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${EXE},0"
+  WriteRegStr HKLM "${UNINSTKEY}" "DisplayIcon" "$INSTDIR\${PLAYER},0"
   WriteRegStr HKLM "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNINSTKEY}" "Publisher" "jkusa87-art"
   WriteRegStr HKLM "${UNINSTKEY}" "InstallLocation" "$INSTDIR"
@@ -364,7 +368,7 @@ Function .onInstSuccess
   ClearErrors
   ${GetOptions} $R0 "/RUN" $R1
   ${IfNot} ${Errors}
-    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${PLAYER}"'
   ${EndIf}
 FunctionEnd
 
@@ -417,7 +421,7 @@ Section "Uninstall"
   DeleteRegValue HKLM "Software\Classes\.ac3\OpenWithProgids" "PakerVideo.Media"
   DeleteRegValue HKLM "Software\Classes\.iso\OpenWithProgids" "PakerVideo.Media"
   DeleteRegKey HKLM "Software\Classes\PakerVideo.Media"
-  Delete "$DESKTOP\Video by Paker.lnk"
+  ExecWait '"$INSTDIR\${PLAYER}" --cleanup-shortcuts'
   DeleteRegKey HKLM "Software\Paker\Video"
   DeleteRegKey HKLM "Software\Classes\paker-video"
   DeleteRegKey HKCU "Software\Classes\paker-video"
