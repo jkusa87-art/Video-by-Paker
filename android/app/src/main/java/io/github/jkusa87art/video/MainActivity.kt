@@ -26,6 +26,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Button
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
@@ -52,6 +57,8 @@ class MainActivity : Activity() {
     private var bridgeEnabled = false
     private val posts = java.util.concurrent.atomic.AtomicInteger(0)
     private var loaded = false
+    private var webAvailable = false
+    private val offlineUrl = "https://appassets.androidplatform.net/assets/offline.html"
 
     private companion object {
         const val BASE = "https://jkusa87-art.github.io/wideo/"
@@ -70,11 +77,12 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.parseColor("#0F1420")
 
         root = FrameLayout(this)
+        setContentView(root)
+        try {
         web = WebView(this)
+        webAvailable = true
         web.setBackgroundColor(Color.parseColor("#0F1420"))
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        setContentView(root)
-
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -98,7 +106,7 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url.toString()
                 if (!request.isForMainFrame) return false
-                if (SecurityPolicy.main(u)) return false
+                if (SecurityPolicy.main(u) || u == offlineUrl) return false
                 if (request.hasGesture() && SecurityPolicy.https(u) != null) openExternal(u)
                 return true
             }
@@ -116,6 +124,12 @@ class MainActivity : Activity() {
                     val p = pendingAuth; pendingAuth = null
                     if (p != null && System.currentTimeMillis() - p.second <= SecurityPolicy.TTL) deliver(p.first)
                 }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                android.util.Log.e("PakerVideo", "WebView renderer stopped")
+                showStartupProblem()
+                return true
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -151,9 +165,51 @@ class MainActivity : Activity() {
             }
         }
 
-        installBridge()
+        // A broken/older WebView bridge must not prevent ordinary online playback.
+        try { installBridge() } catch (e: RuntimeException) {
+            android.util.Log.w("PakerVideo", "Secure bridge unavailable", e)
+            try { WebViewCompat.removeWebMessageListener(web, "PakerNative") } catch (_: RuntimeException) {}
+            bridgeEnabled = false
+        }
         // Process recreation cannot prove a live sign-in attempt; start fresh.
         web.loadUrl(BASE)
+        root.postDelayed({
+            if (!isDestroyed && webAvailable && !loaded && web.url != offlineUrl) {
+                web.stopLoading()
+                web.loadUrl(offlineUrl)
+            }
+        }, 20000L)
+        } catch (e: RuntimeException) {
+            android.util.Log.e("PakerVideo", "WebView startup failed", e)
+            showStartupProblem()
+        }
+    }
+
+    private fun showStartupProblem() {
+        webAvailable = false
+        loaded = false
+        bridgeEnabled = false
+        attempt = null; pendingAuth = null; pageGeneration++
+        root.removeAllViews()
+        if (::web.isInitialized) {
+            try { web.destroy() } catch (_: RuntimeException) {}
+        }
+        val pl = Locale.getDefault().language == "pl"
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(32, 32, 32, 32)
+        }
+        val title = TextView(this).apply { text = "Video by Paker"; textSize = 24f }
+        val message = TextView(this).apply {
+            text = if (pl) "Nie można uruchomić komponentu Android System WebView. Spróbuj ponownie lub otwórz wersję online." else "Android System WebView could not start. Retry or open the online version."
+            gravity = Gravity.CENTER
+        }
+        panel.addView(title)
+        panel.addView(message)
+        panel.addView(Button(this).apply { text = if (pl) "Spróbuj ponownie" else "Retry"; setOnClickListener { recreate() } })
+        panel.addView(Button(this).apply { text = if (pl) "Otwórz online" else "Open online"; setOnClickListener { openExternal(BASE) } })
+        root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     @Suppress("DEPRECATION")
@@ -186,14 +242,14 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        if (webAvailable) web.saveState(outState)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
-            full != null -> web.webChromeClient?.onHideCustomView()
-            web.canGoBack() -> web.goBack()
+            webAvailable && full != null -> web.webChromeClient?.onHideCustomView()
+            webAvailable && web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
@@ -225,7 +281,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_REWIND -> "rew"
             else -> null
         }
-        if (k != null) {
+        if (k != null && webAvailable) {
             if (event.action == KeyEvent.ACTION_DOWN) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null)
             return true
         }
@@ -234,34 +290,35 @@ class MainActivity : Activity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (watching && full == null) enterPip()
+        if (webAvailable && watching && full == null) enterPip()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
-        web.evaluateJavascript("window.onPip&&window.onPip($isInPictureInPictureMode)", null)
+        if (webAvailable) web.evaluateJavascript("window.onPip&&window.onPip($isInPictureInPictureMode)", null)
     }
 
     override fun onStop() {
         super.onStop()
-        web.onPause() // zamknięcie okna obrazu w obrazie zatrzymuje film
+        if (webAvailable) web.onPause() // zamknięcie okna obrazu w obrazie zatrzymuje film
     }
 
     override fun onPause() {
         super.onPause()
-        if (!inPip) web.onPause()
+        if (webAvailable && !inPip) web.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        web.onResume()
+        if (webAvailable) web.onResume()
     }
 
     override fun onDestroy() {
-        if (bridgeEnabled) WebViewCompat.removeWebMessageListener(web, "PakerNative")
+        if (webAvailable && bridgeEnabled) WebViewCompat.removeWebMessageListener(web, "PakerNative")
         attempt = null; pendingAuth = null; pageGeneration++
-        web.destroy()
+        if (webAvailable) web.destroy()
+        webAvailable = false
         super.onDestroy()
     }
 
@@ -429,7 +486,7 @@ class MainActivity : Activity() {
                     code = 0
                 } finally { connection?.disconnect(); posts.decrementAndGet() }
                 val js = "window.onNativePost&&window.onNativePost(" + org.json.JSONObject.quote(id) + "," + code + "," + org.json.JSONObject.quote(text) + ")"
-                runOnUiThread { if (!isDestroyed && gen == pageGeneration && SecurityPolicy.main(web.url)) web.evaluateJavascript(js, null) }
+                runOnUiThread { if (webAvailable && !isDestroyed && gen == pageGeneration && SecurityPolicy.main(web.url)) web.evaluateJavascript(js, null) }
             }.start()
         }
 
