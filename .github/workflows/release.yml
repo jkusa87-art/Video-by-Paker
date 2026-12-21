@@ -396,20 +396,27 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;google_apis;x86_64"
           "$sdk/sdkmanager" "emulator" "platform-tools" "$image"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb_bin="$ANDROID_HOME/platform-tools/adb"
+          test -x "$adb_bin" || { echo "Android SDK platform-tools/adb missing"; exit 1; }
+          "$adb_bin" version
+          "$adb_bin" start-server
           echo no | "$sdk/avdmanager" create avd -n video-ci -k "$image" --force
           "$ANDROID_HOME/emulator/emulator" -avd video-ci -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > /tmp/video-emulator.log 2>&1 &
           emu=$!
           trap 'kill "$emu" 2>/dev/null || true' EXIT
-          timeout 300 adb wait-for-device
-          for i in $(seq 1 90); do
-            [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+          # Poll the actual SDK adb directly, bounded by the job timeout.
+          for i in $(seq 1 120); do
+            kill -0 "$emu" 2>/dev/null || { cat /tmp/video-emulator.log; exit 1; }
+            if [[ "$("$adb_bin" get-state 2>/dev/null || true)" == device ]] &&
+               [[ "$("$adb_bin" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
             sleep 3
           done
-          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { cat /tmp/video-emulator.log; exit 1; }
-          adb shell input keyevent 82
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
+          [[ "$("$adb_bin" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { cat /tmp/video-emulator.log; exit 1; }
+          "$adb_bin" shell input keyevent 82
+          "$adb_bin" shell settings put global window_animation_scale 0
+          "$adb_bin" shell settings put global transition_animation_scale 0
+          "$adb_bin" shell settings put global animator_duration_scale 0
           bash android/test-startup.sh
       - uses: actions/upload-artifact@v4
         with: { name: android, path: Video-Android.apk, if-no-files-found: error }
