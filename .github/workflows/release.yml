@@ -92,6 +92,7 @@ jobs:
           npm audit --audit-level=high
           node desktop-test-engine.cjs
           npx --no-install install-electron
+          npx --no-install electron test-adblock-runtime.cjs
           npm run dist:win -- --publish never
       - uses: actions/setup-dotnet@v4
         with:
@@ -124,17 +125,43 @@ jobs:
           if (!(Get-ChildItem $dir -Recurse -Filter 'libdvdnav_plugin.dll')) { throw "Missing DVD navigation plugin" }
           if (!(Get-ChildItem $dir -Recurse -Filter '*cdda*')) { throw "Missing audio CD plugin" }
           Copy-Item desktop/native/THIRD-PARTY.txt $dir
+          $licenses = Join-Path $dir 'licenses/videolan'
+          New-Item -ItemType Directory -Force $licenses | Out-Null
+          Copy-Item desktop/native/licenses/* $licenses
+          foreach ($n in @('VLC-GPL-2.0.txt','VLC-LGPL-2.1.txt','VLC-AUTHORS.txt')) { if (!(Test-Path (Join-Path $licenses $n))) { throw "Missing license notice $n" } }
           $cache = Join-Path $env:USERPROFILE '.nuget/packages'
-          foreach ($pkg in @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24','videolan.libvlc.windows.gpl/3.0.24')) {
+          $pkgs = @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24','videolan.libvlc.windows.gpl/3.0.24')
+          foreach ($runtime in @('microsoft.netcore.app.runtime.win-x64','microsoft.windowsdesktop.app.runtime.win-x64')) {
+            if (Test-Path (Join-Path $cache $runtime)) {
+              foreach ($v in Get-ChildItem (Join-Path $cache $runtime) -Directory) { $pkgs += "$runtime/$($v.Name)" }
+            }
+          }
+          foreach ($pkg in $pkgs) {
             $dest = Join-Path $dir ('licenses/' + $pkg.Replace('/','-'))
             New-Item -ItemType Directory -Force $dest | Out-Null
-            Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)' } | ForEach-Object {
+            Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE|THIRD.?PARTY)' } | ForEach-Object {
               $rel = $_.FullName.Substring((Join-Path $cache $pkg).Length).TrimStart('\','/')
               $to = Join-Path $dest $rel
               New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
               Copy-Item $_.FullName $to
             }
           }
+      - name: Audit native package dependencies
+        shell: pwsh
+        run: |
+          dotnet list desktop/native/PakerPlayer.csproj package --vulnerable --include-transitive --format json > native-audit.json
+          if ($LASTEXITCODE -ne 0) { throw "Native dependency audit failed" }
+          $report = Get-Content native-audit.json -Raw | ConvertFrom-Json
+          $issues = @()
+          foreach ($project in $report.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($pkg in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($null -ne $pkg) { foreach ($v in $pkg.vulnerabilities) { $issues += [pscustomobject]@{package=$pkg.id; severity=$v.severity; advisory=$v.advisoryurl} } }
+              }
+            }
+          }
+          $issues | Format-Table
+          if ($issues | Where-Object { $_.severity -in @('High','Critical') }) { throw "High or critical NuGet vulnerability" }
       - uses: actions/download-artifact@v4
         with:
           name: authored-dvd

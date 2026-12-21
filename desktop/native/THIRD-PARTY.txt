@@ -12,3 +12,11 @@ Packaging source: https://code.videolan.org/videolan/libvlc-nuget
 DVD library upstream sources: https://code.videolan.org/videolan/libdvdnav and https://code.videolan.org/videolan/libdvdread
 No CSS decryption module is added. Unencrypted DVD-Video is the intended target.
 These libraries are dynamically linked, independently replaceable. Their accompanying license files and plugin licenses apply; this application is GPL-3.0. Do not remove library copyright notices. No separate commercial codec pack is part of this release.
+
+Exact corresponding VLC source archive (including contrib build rules and patches):
+https://get.videolan.org/vlc/3.0.24/vlc-3.0.24.tar.xz
+SHA-256 published by upstream: https://get.videolan.org/vlc/3.0.24/vlc-3.0.24.tar.xz.sha256
+VLC source tree: https://github.com/videolan/vlc/tree/3.0.24
+LibVLCSharp source release: https://code.videolan.org/videolan/LibVLCSharp/-/tags/3.10.2
+License texts and author notices from VLC 3.0.24 accompany the binaries in licenses/videolan.
+.NET runtime and Windows Desktop runtime are redistributed with their publisher's license and third-party notices when present in the restored runtime packages.
