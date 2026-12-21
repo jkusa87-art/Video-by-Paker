@@ -51,6 +51,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
 function writeSettings(o) { try { fs.writeFileSync(settingsFile(), JSON.stringify(o)); } catch { /* brak zapisu */ } }
 let engine;
+let filterRefreshAbort = null;
 let adblockEnabled = true;
 const filtered = new WeakSet();
 function filterSite(ses) {
@@ -110,8 +111,18 @@ async function startAdBlock() {
     const base = 'https://filters.adtidy.org/extension/ublock/filters/2.txt';
     const easylist = 'https://easylist.to/easylist/easylist.txt';
     const easyprivacy = 'https://easylist.to/easylist/easyprivacy.txt';
+    // Keep filter downloads separate from authenticated media sessions. The
+    // Chromium network stack avoids the Node/Undici TLS parser assertion seen
+    // in the Windows installed-hub lifecycle test.
+    const filterSession = session.fromPartition('filter-list-downloads');
+    const controller = new AbortController();
+    filterRefreshAbort = controller;
     async function checkedFetch(url) {
-      const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
+      const response = await filterSession.fetch(url, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+        credentials: 'omit', cache: 'no-store', redirect: 'follow',
+        bypassCustomProtocolHandlers: true
+      });
       if (!response.ok) throw new Error('Filter list HTTP ' + response.status);
       const body = await response.text();
       if (body.length < 1000 || body.length > 20000000 || /^\\s*</.test(body)) throw new Error('Invalid filter list');
@@ -119,14 +130,15 @@ async function startAdBlock() {
     }
     async function fetchList(url) {
       if (url !== base) return checkedFetch(url);
-      try { return await checkedFetch(base); } catch { return checkedFetch(easylist); }
+      try { return await checkedFetch(base); } catch (error) { if (controller.signal.aborted) throw error; return checkedFetch(easylist); }
     }
     try {
       const next = await ElectronBlocker.fromLists(fetchList,[U+'filters/filters.txt',U+'filters/quick-fixes.txt',U+'filters/unbreak.txt',U+'filters/badware.txt',base,easyprivacy]);
       if (shuttingDown) return;
       installAdblock(next);
       try { fs.writeFileSync(file, next.serialize()); } catch { /* cache unavailable */ }
-    } catch (e) { console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
+    } catch (e) { if (!controller.signal.aborted) console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
+    finally { if (filterRefreshAbort === controller) filterRefreshAbort = null; }
   } catch (e) { console.warn('Adblock:', e.message); }
 }
 
@@ -204,6 +216,7 @@ function createWindow() {
     if (!closing) {
       closing = true;
       shuttingDown = true;
+      filterRefreshAbort?.abort();
       startupNote('main window close requested');
       setImmediate(() => closeOnlineWindows());
     }
