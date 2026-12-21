@@ -76,11 +76,28 @@ jobs:
           $dir = Resolve-Path desktop/dist/win-unpacked/player
           if (!(Get-ChildItem $dir -Recurse -Filter libvlc.dll)) { throw "Missing bundled libVLC" }
           if (!(Get-ChildItem $dir -Recurse -Filter libvlccore.dll)) { throw "Missing bundled libVLCCore" }
-          if (!(Get-ChildItem $dir -Recurse -Filter '*dvdnav*')) { throw "Missing DVD navigation plugin" }
+          # The LGPL package intentionally omits GPL DVD navigation/read plugins.
+          # Copy only the matching official x64 DVD plugins, never an arbitrary DLL.
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $dvdPackage = Join-Path $cache 'videolan.libvlc.windows.gpl/3.0.24/build/x64'
+          $vlcDlls = @(Get-ChildItem $dir -Recurse -Filter libvlc.dll -File)
+          $vlc64 = @($vlcDlls | Where-Object { $_.FullName -match '[\\/](win7?-)?x64[\\/]' })
+          if ($vlc64.Count -eq 1) { $vlcRoot = $vlc64[0].Directory.FullName }
+          elseif ($vlcDlls.Count -eq 1) { $vlcRoot = $vlcDlls[0].Directory.FullName }
+          else { throw "Cannot identify one x64 LibVLC runtime" }
+          $access = Join-Path $vlcRoot 'plugins/access'
+          if (!(Test-Path $access)) { throw "LibVLC access plugin folder missing" }
+          foreach ($dll in @('libdvdnav_plugin.dll','libdvdread_plugin.dll')) {
+            $source = @(Get-ChildItem $dvdPackage -Recurse -Filter $dll -File)
+            if ($source.Count -ne 1) { throw "Missing or ambiguous official DVD plugin $dll" }
+            Copy-Item $source[0].FullName (Join-Path $access $dll) -Force
+            if (!(Test-Path (Join-Path $access $dll))) { throw "Missing packaged DVD plugin $dll" }
+          }
+          if (!(Get-ChildItem $dir -Recurse -Filter 'libdvdnav_plugin.dll')) { throw "Missing DVD navigation plugin" }
           if (!(Get-ChildItem $dir -Recurse -Filter '*cdda*')) { throw "Missing audio CD plugin" }
           Copy-Item desktop/native/THIRD-PARTY.txt $dir
           $cache = Join-Path $env:USERPROFILE '.nuget/packages'
-          foreach ($pkg in @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24')) {
+          foreach ($pkg in @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24','videolan.libvlc.windows.gpl/3.0.24')) {
             $dest = Join-Path $dir ('licenses/' + $pkg.Replace('/','-'))
             New-Item -ItemType Directory -Force $dest | Out-Null
             Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE)' } | ForEach-Object {

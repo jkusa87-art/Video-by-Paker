@@ -16,5 +16,7 @@
   <ItemGroup>
     <PackageReference Include="LibVLCSharp.WinForms" Version="3.10.2" />
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <!-- Restore official matching GPL DVD plugins; package only required DLLs in CI. -->
+    <PackageReference Include="VideoLAN.LibVLC.Windows.GPL" Version="3.0.24" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
 </Project>
