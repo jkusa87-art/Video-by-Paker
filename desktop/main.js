@@ -12,11 +12,12 @@ const { pathToFileURL } = require('url');
 const BASE = S.BASE;
 const SCHEME = 'paker-video';
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
-let win = null, attempt = null, pending = null;
+let win = null, attempt = null, pending = null, shuttingDown = false;
 function startupNote(message) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'startup.log'), String(message) + '\n'); } catch { /* diagnostic only */ } }
+process.on('uncaughtExceptionMonitor', err => startupNote('uncaught: ' + String(err?.stack || err?.name || 'Error').replace(/https?:\/\/[^\s)]+/g, '[url]').slice(0, 4000)));
 const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
-const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
-const retryTrusted = e => trusted(e) || (win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
+const trusted = e => !shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
+const retryTrusted = e => trusted(e) || (!shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
 
 const TITLES = { pl: 'Wideo by Paker', en: 'Video by Paker', de: 'Video by Paker', fr: 'Vidéo by Paker', es: 'Vídeo by Paker', it: 'Video by Paker', pt: 'Vídeo by Paker', nl: 'Video by Paker', cs: 'Video by Paker', sk: 'Video by Paker', uk: 'Відео by Paker', ru: 'Видео by Paker', tr: 'Video by Paker', zh: '视频 by Paker' };
 const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
@@ -37,7 +38,7 @@ function authFrom(argv) {
   return q;
 }
 function deliver(q) {
-  if (!q || !win || win.isDestroyed()) return;
+  if (shuttingDown || !q || !win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
   if (!S.mainPage(win.webContents.getURL()) || win.webContents.isLoading()) { pending = {q, at:Date.now()}; return; }
@@ -122,6 +123,7 @@ async function startAdBlock() {
     }
     try {
       const next = await ElectronBlocker.fromLists(fetchList,[U+'filters/filters.txt',U+'filters/quick-fixes.txt',U+'filters/unbreak.txt',U+'filters/badware.txt',base,easyprivacy]);
+      if (shuttingDown) return;
       installAdblock(next);
       try { fs.writeFileSync(file, next.serialize()); } catch { /* cache unavailable */ }
     } catch (e) { console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
@@ -131,7 +133,7 @@ async function startAdBlock() {
 // Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
 const siteWins = new Map();
 function openSite(url, id) {
-  if (!S.siteAllowed(url, id)) return;
+  if (shuttingDown || !S.siteAllowed(url, id)) return;
   const old = siteWins.get(id);
   if (old && !old.isDestroyed()) { if (old.isMinimized()) old.restore(); old.focus(); return; }
   const w = new BrowserWindow({
@@ -174,31 +176,34 @@ function createWindow() {
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: process.platform !== 'win32', show: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
+  const mainWindow = win;
+  const contents = mainWindow.webContents;
+  let closing = false;
+  const alive = () => !closing && !mainWindow.isDestroyed() && !contents.isDestroyed();
+  mainWindow.on('page-title-updated', (e) => { e.preventDefault(); if (alive()) mainWindow.setTitle(title()); });
   win.show();
   startupNote('online window shown');
   win.loadURL(BASE).catch(() => {});
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
-  win.webContents.setWindowOpenHandler(({ url }) => { if (S.mainPage(win.webContents.getURL())) external(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (alive() && S.mainPage(contents.getURL())) external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {
     if (S.mainPage(url)) return;
     e.preventDefault();
   });
   win.webContents.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (isMainFrame && !S.mainPage(url)) e.preventDefault(); });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
-    if (isMain && code !== -3 && S.mainPage(url)) win.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
+    if (alive() && isMain && code !== -3 && S.mainPage(url)) mainWindow.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
   });
   win.webContents.on('did-finish-load', () => {
-    if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
+    if (alive() && pending && S.mainPage(contents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
   });
-  const mainWindow = win;
-  let closing = false;
   mainWindow.on('close', event => {
     // No editable documents here: a page must not veto an explicit close.
     // Avoid synchronous storage flush and nested native window destruction
     // inside the Windows close callback; Chromium persists session data itself.
     if (!closing) {
       closing = true;
+      shuttingDown = true;
       startupNote('main window close requested');
       setImmediate(() => closeOnlineWindows());
     }
@@ -238,7 +243,7 @@ else app.setAsDefaultProtocolClient(SCHEME);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   // A cold-start callback has no live authorization attempt and is ignored.
-  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (!shuttingDown && win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
   ipcMain.handle('open-external', (e, url) => trusted(e) && external(url));
   ipcMain.handle('open-brave', (e, url) => {
@@ -270,8 +275,8 @@ else {
     // fetching updates must never delay the application window.
     const refresh = startAdBlock();
     refresh.catch(() => startupNote('adblock refresh failed'));
-    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
-    session.defaultSession.setPermissionCheckHandler((wc, permission) => !!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => !shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
     createWindow();
     // Widevine provisioning runs independently; an unavailable component must
     // not prevent YouTube or other services from opening the main window.
