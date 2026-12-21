@@ -1,0 +1,224 @@
+using System.Diagnostics;
+using System.Globalization;
+using LibVLCSharp.Shared;
+using LibVLCSharp.WinForms;
+
+namespace PakerPlayer;
+
+internal static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        try {
+            Core.Initialize();
+            if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1));
+            ApplicationConfiguration.Initialize();
+            using var lib = new LibVLC("--no-metadata-network-access", "--no-video-title-show");
+            using var window = new PlayerWindow(lib);
+            window.Shown += (_, _) => window.OpenFiles(args);
+            Application.Run(window);
+            return 0;
+        } catch (Exception ex) {
+            if (args.FirstOrDefault() == "--smoke-test") return 2;
+            MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+
+    // Decode generated audio/video files using the exact runtime packaged with the installer.
+    static int Smoke(IEnumerable<string> paths)
+    {
+        using var vlc = new LibVLC("--no-metadata-network-access", "--vout=dummy", "--aout=dummy", "--avcodec-hw=none");
+        foreach (var path in paths) {
+            if (!File.Exists(path)) return 3;
+            using var mp = new MediaPlayer(vlc);
+            using var media = new Media(vlc, Path.GetFullPath(path), FromType.FromPath);
+            if (!mp.Play(media)) return 4;
+            var until = Stopwatch.StartNew();
+            while (until.Elapsed.TotalSeconds < 15 && mp.Time < 500 && mp.State != VLCState.Error) Thread.Sleep(50);
+            bool ok = mp.Time >= 500 && mp.State != VLCState.Error;
+            mp.Stop();
+            if (!ok) return 5;
+        }
+        return 0;
+    }
+}
+
+internal sealed class PlayerWindow : Form
+{
+    static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase) {
+        ".mp4",".mkv",".avi",".mov",".wmv",".mpg",".mpeg",".mpe",".vob",".mts",".m2ts",".ts",".webm",".3gp",".flv",".m4v",
+        ".mp3",".wav",".flac",".aac",".m4a",".wma",".ogg",".opus",".aiff",".ac3",".iso",".dat"
+    };
+    static bool Polish => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pl";
+    static string T(string pl, string en) => Polish ? pl : en;
+    readonly LibVLC lib;
+    readonly MediaPlayer player;
+    Media? media;
+    readonly VideoView view = new() { Dock = DockStyle.Fill, BackColor = Color.Black };
+    readonly ListBox queue = new() { Dock = DockStyle.Fill };
+    readonly Label status = new() { AutoSize = true, Padding = new Padding(6) };
+    readonly TrackBar seek = new() { Minimum = 0, Maximum = 1000, TickStyle = TickStyle.None, Dock = DockStyle.Fill };
+    readonly TrackBar volume = new() { Minimum = 0, Maximum = 100, Value = 80, TickStyle = TickStyle.None, Width = 125 };
+    readonly MenuStrip menu = new();
+    readonly FlowLayoutPanel controls = new() { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Padding = new Padding(6) };
+    readonly TableLayoutPanel layout = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4 };
+    readonly System.Windows.Forms.Timer timer = new() { Interval = 250 };
+    readonly List<(string Source, bool Disc, string Label)> items = new();
+    bool updating, full, closing;
+    int index = -1;
+    public PlayerWindow(LibVLC lib)
+    {
+        this.lib = lib;
+        player = new MediaPlayer(lib);
+        Text = "Video by Paker"; Width = 1140; Height = 750; MinimumSize = new Size(700, 450);
+        Font = new Font("Segoe UI", 10); KeyPreview = true;
+        try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        view.MediaPlayer = player;
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 76)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize)); layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40)); layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(menu,0,0); layout.SetColumnSpan(menu,2);
+        layout.Controls.Add(view,0,1); layout.Controls.Add(queue,1,1);
+        layout.Controls.Add(seek,0,2); layout.Controls.Add(status,1,2);
+        layout.Controls.Add(controls,0,3); layout.SetColumnSpan(controls,2);
+        Controls.Add(layout); MainMenuStrip = menu;
+        var file = new ToolStripMenuItem(T("Plik","File"));
+        file.DropDownItems.Add(T("Otwórz pliki…","Open files…"), null, (_,_) => ChooseFiles());
+        file.DropDownItems.Add(T("Otwórz folder…","Open folder…"), null, (_,_) => ChooseFolder());
+        file.DropDownItems.Add("DVD / VIDEO_TS…", null, (_,_) => ChooseDiscFolder());
+        file.DropDownItems.Add("DVD", null, (_,_) => ChooseDrive(false));
+        file.DropDownItems.Add("Audio CD", null, (_,_) => ChooseDrive(true));
+        file.DropDownItems.Add(T("Wyczyść kolejkę","Clear queue"), null, (_,_) => { Stop(); items.Clear(); queue.Items.Clear(); index=-1; });
+        var audio = new ToolStripMenuItem(T("Dźwięk","Audio"));
+        audio.DropDownOpening += (_,_) => FillTracks(audio, player.AudioTrackDescription, id => player.SetAudioTrack(id));
+        var subs = new ToolStripMenuItem(T("Napisy","Subtitles"));
+        subs.DropDownOpening += (_,_) => {
+            FillTracks(subs, player.SpuDescription, id => player.SetSpu(id));
+            subs.DropDownItems.Add(T("Dodaj plik napisów…","Add subtitle file…"),null,(_,_) => {
+                if(media == null) return;
+                using var d = new OpenFileDialog{Filter="Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub|All files|*.*"};
+                if(d.ShowDialog(this)==DialogResult.OK && !player.AddSlave(MediaSlaveType.Subtitle,new Uri(d.FileName).AbsoluteUri,true)) Error();
+            });
+        };
+        var dvd = new ToolStripMenuItem("DVD");
+        foreach(var cmd in new (string,uint)[]{(T("Menu DVD","DVD menu"),0),(T("Wybierz","Activate"),1),("↑",2),("↓",3),("←",4),("→",5)}) {
+            var n=cmd.Item2; dvd.DropDownItems.Add(cmd.Item1,null,(_,_)=>player.Navigate(n));
+        }
+        dvd.DropDownItems.Add(T("Poprzedni rozdział","Previous chapter"), null, (_,_)=>player.PreviousChapter());
+        dvd.DropDownItems.Add(T("Następny rozdział","Next chapter"), null, (_,_)=>player.NextChapter());
+        var settings = new ToolStripMenuItem(T("Widok","View"));
+        settings.DropDownItems.Add(T("Pełny ekran (F11)","Full screen (F11)"),null,(_,_)=>Fullscreen());
+        settings.DropDownItems.Add(T("Usuwanie przeplotu","Deinterlace"),null,(_,_)=>player.SetDeinterlace("yadif"));
+        settings.DropDownItems.Add(T("Wyłącz usuwanie przeplotu","Disable deinterlace"),null,(_,_)=>player.SetDeinterlace(null));
+        settings.DropDownItems.Add(T("Ciemny motyw","Dark theme"),null,(_,_)=>Theme(true));
+        settings.DropDownItems.Add(T("Jasny motyw","Light theme"),null,(_,_)=>Theme(false));
+        menu.Items.AddRange(new ToolStripItem[]{file,audio,subs,dvd,settings});
+        Button(T("Otwórz","Open"),ChooseFiles); Button("⏮",()=>Step(-1)); Button(T("Odtwórz / Pauza","Play / Pause"),Toggle);
+        Button(T("Stop","Stop"),Stop); Button("⏭",()=>Step(1)); Button(T("Pełny ekran","Full screen"),Fullscreen);
+        controls.Controls.Add(new Label{Text=T("Głośność","Volume"),AutoSize=true,Margin=new Padding(8,10,0,0)});
+        controls.Controls.Add(volume); Button("YouTube / Online",Online);
+        volume.ValueChanged += (_,_)=>player.Volume=volume.Value;
+        seek.ValueChanged += (_,_)=>{if(!updating && player.IsSeekable) player.Position=seek.Value/1000f;};
+        queue.DoubleClick += (_,_)=>{if(queue.SelectedIndex>=0) Play(queue.SelectedIndex);};
+        AllowDrop=true; queue.AllowDrop=true; view.AllowDrop=true;
+        foreach(Control c in new Control[]{this,queue,view}) {
+            c.DragEnter+=(_,e)=>{if(e.Data?.GetDataPresent(DataFormats.FileDrop)==true)e.Effect=DragDropEffects.Copy;};
+            c.DragDrop+=(_,e)=>{if(e.Data?.GetData(DataFormats.FileDrop) is string[] paths) OpenFiles(paths);};
+        }
+        KeyDown+=(_,e)=>{if(e.KeyCode==Keys.F11 || (full && e.KeyCode==Keys.Escape)){Fullscreen();e.Handled=true;}};
+        timer.Tick+=(_,_)=>RefreshProgress(); timer.Start();
+        player.EndReached += (_,_)=>Post(()=>{if(player.State==VLCState.Ended) Step(1);});
+        player.EncounteredError += (_,_)=>Post(()=>{if(player.State==VLCState.Error) Error();});
+        player.Playing += (_,_)=>Post(()=>player.Volume=volume.Value);
+        Theme(true);
+        status.Text=T("Otwórz film lub muzykę","Open a video or music file");
+    }
+    void Post(Action action) { if(!closing && IsHandleCreated) try { BeginInvoke((Action)(()=>{if(!closing)action();})); } catch(InvalidOperationException){} }
+    void Button(string text, Action action) {
+        var b=new Button{Text=text,AutoSize=true,Padding=new Padding(5),FlatStyle=FlatStyle.Flat};
+        b.Click+=(_,_)=>action(); controls.Controls.Add(b);
+    }
+    void Theme(bool dark) {
+        var bg=dark?Color.FromArgb(22,27,36):Color.FromArgb(240,242,245);
+        var fg=dark?Color.White:Color.FromArgb(20,25,32);
+        foreach(Control c in new Control[]{this,layout,menu,queue,controls,status,seek,volume}){c.BackColor=bg;c.ForeColor=fg;}
+        foreach(Control c in controls.Controls){c.BackColor=bg;c.ForeColor=fg;}
+        foreach(ToolStripMenuItem item in menu.Items) { item.ForeColor=fg;item.BackColor=bg; }
+    }
+    static void FillTracks(ToolStripMenuItem item, TrackDescription[]? tracks, Action<int> select) {
+        item.DropDownItems.Clear();
+        foreach(var tr in tracks ?? Array.Empty<TrackDescription>()) { int id=tr.Id; item.DropDownItems.Add(tr.Name??id.ToString(),null,(_,_)=>select(id)); }
+    }
+    void ChooseFiles() {
+        using var d=new OpenFileDialog{Multiselect=true,Filter=T("Multimedia|","Media|")+string.Join(";",Extensions.Where(x=>x!=".dat").Select(x=>"*"+x))+"|All files|*.*"};
+        if(d.ShowDialog(this)==DialogResult.OK)OpenFiles(d.FileNames);
+    }
+    void ChooseFolder() {
+        using var d=new FolderBrowserDialog();
+        if(d.ShowDialog(this)==DialogResult.OK) OpenFiles(new[]{d.SelectedPath});
+    }
+    public void OpenFiles(IEnumerable<string> paths) {
+        int start=items.Count;
+        foreach(string value in paths) {
+            try {
+                if(string.IsNullOrWhiteSpace(value)||!Path.IsPathFullyQualified(value))continue;
+                string path=Path.GetFullPath(value);
+                if(File.Exists(path)&&Extensions.Contains(Path.GetExtension(path))) Add(path,false,Path.GetFileName(path));
+                else if(Directory.Exists(path)){
+                    if(File.Exists(Path.Combine(path,"VIDEO_TS.IFO"))||File.Exists(Path.Combine(path,"VIDEO_TS","VIDEO_TS.IFO"))) Add(DiscUri(path,false),true,path);
+                    else foreach(var f in Directory.EnumerateFiles(path).Where(p=>Extensions.Contains(Path.GetExtension(p))).OrderBy(p=>p,StringComparer.CurrentCultureIgnoreCase).Take(10000))Add(f,false,Path.GetFileName(f));
+                }
+            }catch(Exception){status.Text=T("Nie można otworzyć pliku lub folderu","Cannot open file or folder");}
+        }
+        if(items.Count>start)Play(start);
+    }
+    static string DiscUri(string path,bool audio) => (audio?"cdda":"dvd")+new Uri(Path.GetFullPath(path)).AbsoluteUri.Substring(4);
+    void ChooseDiscFolder(){
+        using var d=new FolderBrowserDialog();
+        if(d.ShowDialog(this)==DialogResult.OK) {
+            if(!File.Exists(Path.Combine(d.SelectedPath,"VIDEO_TS.IFO"))&&!File.Exists(Path.Combine(d.SelectedPath,"VIDEO_TS","VIDEO_TS.IFO"))){Error();return;}
+            Add(DiscUri(d.SelectedPath,false),true,d.SelectedPath); Play(items.Count-1);
+        }
+    }
+    void ChooseDrive(bool audio) {
+        using var d=new Form{Text=audio?"Audio CD":"DVD",Width=390,Height=150,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
+        var picker=new ComboBox{Dock=DockStyle.Top,DropDownStyle=ComboBoxStyle.DropDownList};
+        foreach(var drive in DriveInfo.GetDrives().Where(x=>x.DriveType==DriveType.CDRom))picker.Items.Add(drive.Name);
+        if(picker.Items.Count==0){MessageBox.Show(this,T("Nie znaleziono napędu optycznego.","No optical drive found."));return;}
+        picker.SelectedIndex=0;
+        var ok=new Button{Text=T("Otwórz","Open"),Dock=DockStyle.Bottom,DialogResult=DialogResult.OK};
+        d.Controls.Add(picker);d.Controls.Add(ok);d.AcceptButton=ok;
+        if(d.ShowDialog(this)==DialogResult.OK && picker.SelectedItem is string root){Add(DiscUri(root,audio),true,(audio?"Audio CD ":"DVD ")+root);Play(items.Count-1);}
+    }
+    void Add(string source,bool disc,string name){items.Add((source,disc,name));queue.Items.Add(name);}
+    void Play(int i){
+        if(i<0||i>=items.Count)return;
+        try{
+            player.Stop();media?.Dispose();media=null;index=i;queue.SelectedIndex=i;
+            var item=items[i];media=new Media(lib,item.Source,item.Disc?FromType.FromLocation:FromType.FromPath);
+            if(!player.Play(media))Error();else status.Text=item.Label;
+        }catch(Exception){Error();}
+    }
+    void Step(int delta){if(index+delta>=0&&index+delta<items.Count)Play(index+delta);else if(delta>0)Stop();}
+    void Toggle(){if(media==null){if(items.Count>0)Play(Math.Max(index,0));else ChooseFiles();}else if(player.State==VLCState.Ended||player.State==VLCState.Stopped)Play(index);else player.Pause();}
+    void Stop(){player.Stop();media?.Dispose();media=null;}
+    void Error(){status.Text=T("Nie można odtworzyć — sprawdź format, nośnik i zabezpieczenia.","Cannot play — check format, disc and protection.");}
+    void RefreshProgress(){
+        if(media==null)return;
+        updating=true;
+        try{seek.Enabled=player.IsSeekable;seek.Value=Math.Clamp((int)(player.Position*1000),0,1000);if(player.State is VLCState.Playing or VLCState.Paused)status.Text=TimeSpan.FromMilliseconds(Math.Max(0,player.Time)).ToString(@"hh\:mm\:ss")+" / "+TimeSpan.FromMilliseconds(Math.Max(0,player.Length)).ToString(@"hh\:mm\:ss");}
+        finally{updating=false;}
+    }
+    void Fullscreen(){
+        full=!full;
+        if(full){FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;menu.Visible=false;queue.Visible=false;controls.Visible=false;seek.Visible=false;status.Visible=false;layout.ColumnStyles[0].Width=100;layout.ColumnStyles[1].Width=0;layout.RowStyles[2].Height=0;}
+        else{FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;menu.Visible=true;queue.Visible=true;controls.Visible=true;seek.Visible=true;status.Visible=true;layout.ColumnStyles[0].Width=76;layout.ColumnStyles[1].Width=24;layout.RowStyles[2].Height=40;}
+    }
+    void Online(){
+        string exe=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..","Video by Paker.exe"));
+        try { Process.Start(new ProcessStartInfo(exe,"--online"){UseShellExecute=false}); }catch(Exception ex){MessageBox.Show(this,ex.Message);}
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e){ closing=true;timer.Stop();player.Stop();view.MediaPlayer=null;media?.Dispose();media=null;player.Dispose();timer.Dispose();base.OnFormClosing(e); }
+}

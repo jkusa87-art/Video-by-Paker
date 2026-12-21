@@ -168,6 +168,19 @@ function createWindow() {
   win.on('closed', () => { win = null; attempt = null; pending = null; });
 }
 
+function startLocalPlayer(args = []) {
+  if (process.platform !== 'win32') return false;
+  const exe = path.join(path.dirname(process.execPath), 'player', 'PakerPlayer.exe');
+  if (!fs.existsSync(exe)) return false;
+  const paths = args.filter(a => typeof a === 'string' && path.isAbsolute(a) && !a.startsWith('--') && fs.existsSync(a));
+  try {
+    const child = spawn(exe, paths, {detached: true, stdio: 'ignore', windowsHide: true});
+    child.on('error', () => { if (!win) createWindow(); });
+    child.unref();
+    return true;
+  } catch { return false; }
+}
+const localLaunch = argv => process.platform === 'win32' && !argv.includes('--online') && !argv.some(a => a.startsWith(SCHEME + '://'));
 Menu.setApplicationMenu(null);
 if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
 else app.setAsDefaultProtocolClient(SCHEME);
@@ -175,7 +188,7 @@ else app.setAsDefaultProtocolClient(SCHEME);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   // A cold-start callback has no live authorization attempt and is ignored.
-  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
   ipcMain.handle('open-external', (e, url) => trusted(e) && external(url));
   ipcMain.handle('open-brave', (e, url) => {
@@ -194,6 +207,8 @@ else {
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; const o = readSettings(); o.adblock = !!on; writeSettings(o); });
   ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
   app.whenReady().then(async () => {
+    if (localLaunch(process.argv) && startLocalPlayer(process.argv.slice(1))) { app.quit(); return; }
+    if (process.platform === 'win32') Menu.setApplicationMenu(Menu.buildFromTemplate([{label: app.getLocale().startsWith('pl') ? 'Multimedia' : 'Media',submenu:[{label: app.getLocale().startsWith('pl') ? 'Odtwarzacz lokalny' : 'Local player',click:()=>startLocalPlayer()},{role:'quit'}]}]));
     // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
     const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
     await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);

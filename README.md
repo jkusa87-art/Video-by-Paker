@@ -55,3 +55,6 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 
 ### Wydania i bezpieczeństwo
 Workflow `Build and verify Video` buduje trzy platformy przed publikacją. APK musi zachować identyfikator, podpis poprzedniego wydania i rosnący versionCode. Plik `SHA256SUMS.txt` pozwala sprawdzić pobranie. Testy lokalne: `node desktop/test-security.cjs` i `node desktop/test-ads.cjs`. Na aktualnym Android System WebView dostęp do funkcji natywnych jest ograniczony do głównej strony aplikacji; niektóre logowania zewnętrznych usług mogą wymagać przeglądarki.
+
+## Odtwarzacz lokalny Windows (2.0.0)
+W systemie Windows aplikacja uruchamia własny odtwarzacz offline. Silnik LibVLC jest dołączony do instalatora; nie potrzeba osobnej instalacji kodeków. Dostępne są pliki, foldery, kolejka, napisy, Audio CD i DVD/VIDEO_TS; płyty zabezpieczone nie są gwarantowane. Przycisk YouTube / Online otwiera istniejący interfejs. Aplikację domyślną wybiera użytkownik w ustawieniach Windows. Linux i Android zachowują dotychczasowy interfejs online.

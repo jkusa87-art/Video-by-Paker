@@ -1,0 +1,9 @@
+Video by Paker — native local playback
+LibVLCSharp and LibVLCSharp.WinForms 3.10.2: VideoLAN, LGPL-2.1-or-later.
+Source: https://code.videolan.org/videolan/LibVLCSharp
+Package: https://www.nuget.org/packages/LibVLCSharp.WinForms/3.10.2
+VideoLAN.LibVLC.Windows 3.0.24: binary package of VideoLAN VLC / LibVLC.
+Source: https://code.videolan.org/videolan/vlc
+Source archive: https://get.videolan.org/vlc/3.0.24/vlc-3.0.24.tar.xz
+Package: https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24
+These libraries are dynamically linked, independently replaceable. Their accompanying license files and plugin licenses apply; this application is GPL-3.0. Do not remove library copyright notices. No separate commercial codec pack is part of this release.
