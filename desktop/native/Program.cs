@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using LibVLCSharp.Shared;
 using LibVLCSharp.WinForms;
 
@@ -11,6 +12,7 @@ internal static class Program
     static int Main(string[] args)
     {
         try {
+            if (args.Length == 1 && args[0] == "--cleanup-shortcuts") return CleanupShortcuts();
             Core.Initialize();
             if (args.Length > 1 && args[0] == "--smoke-test") return Smoke(args.Skip(1), false);
             if (args.Length > 1 && args[0] == "--smoke-dvd") return Smoke(args.Skip(1), true);
@@ -30,6 +32,45 @@ internal static class Program
             MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    // Remove only shortcuts demonstrably owned by this application. The installed
+    // path is derived from this executable, never supplied by an external caller.
+    static int CleanupShortcuts()
+    {
+        if (!OperatingSystem.IsWindows()) return 0;
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."));
+        var oldTarget = Path.Combine(root, "Video by Paker.exe");
+        var newTarget = Path.Combine(root, "player", "PakerPlayer.exe");
+        object? shell = null;
+        int errors = 0;
+        try {
+            var type = Type.GetTypeFromProgID("WScript.Shell", throwOnError:true)!;
+            shell = Activator.CreateInstance(type)!;
+            foreach (var folder in new[]{Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                    Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)}.Distinct(StringComparer.OrdinalIgnoreCase)) {
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) continue;
+                foreach (var file in Directory.EnumerateFiles(folder, "*.lnk", SearchOption.TopDirectoryOnly)) {
+                    object? shortcut = null;
+                    try {
+                        if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
+                        shortcut = ((dynamic)shell).CreateShortcut(file);
+                        dynamic link = shortcut;
+                        string target = link.TargetPath, description = link.Description, arguments = link.Arguments;
+                        if (!string.IsNullOrEmpty(arguments)) continue;
+                        if (!string.Equals(target, oldTarget, StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(target, newTarget, StringComparison.OrdinalIgnoreCase)) continue;
+                        bool manager = description == "Paker Manager shortcut: video";
+                        bool installer = string.Equals(Path.GetFileName(file), "Video by Paker.lnk", StringComparison.OrdinalIgnoreCase)
+                            && description == "Video by Paker";
+                        if (manager || installer) File.Delete(file);
+                    } catch { errors++; }
+                    finally { if (shortcut != null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut); }
+                }
+            }
+        } catch { errors++; }
+        finally { if (shell != null && Marshal.IsComObject(shell)) Marshal.FinalReleaseComObject(shell); }
+        return errors == 0 ? 0 : 1;
     }
 
     // Decode generated audio/video files using the exact runtime packaged with the installer.

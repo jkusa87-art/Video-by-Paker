@@ -293,8 +293,26 @@ jobs:
           $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
           $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
           if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          $common = [Environment]::GetFolderPath('CommonDesktopDirectory')
+          $owned = Join-Path $desktop 'Wideo by Paker CI owned.lnk'
+          $unrelated = Join-Path $desktop 'Wideo by Paker CI unrelated.lnk'
+          $public = Join-Path $common 'Video by Paker.lnk'
+          $wsh = New-Object -ComObject WScript.Shell
+          $link = $wsh.CreateShortcut($owned)
+          $link.TargetPath = $registered
+          $link.Description = 'Paker Manager shortcut: video'
+          $link.Save()
+          $link = $wsh.CreateShortcut($unrelated)
+          $link.TargetPath = "$env:WINDIR\notepad.exe"
+          $link.Description = 'Paker Manager shortcut: video'
+          $link.Save()
+          if (!(Test-Path $owned) -or !(Test-Path $public)) { throw "Shortcut fixture missing" }
           $un = Start-Process (Join-Path $dir 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
           if ($un.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path 'HKLM:\Software\Classes\PakerVideo.Media')) { throw "Uninstall verification failed" }
+          if ((Test-Path $owned) -or (Test-Path $public) -or !(Test-Path $unrelated)) { throw "Shortcut cleanup or ownership test failed" }
+          Remove-Item $unrelated
+          Write-Host "Owned user/common shortcuts removed; unrelated shortcut preserved"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "Video-*.exe", if-no-files-found: error }
   android:
