@@ -192,24 +192,29 @@ function createWindow() {
     if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
   });
   const mainWindow = win;
+  let closing = false;
   mainWindow.on('close', event => {
-    // This media hub has no editable documents. Closing it must stop playback
-    // even if an embedded page attempts to keep the window open.
-    event.preventDefault();
-    startupNote('main window close requested');
-    try { session.defaultSession.flushStorageData(); } catch { /* best effort */ }
-    closeOnlineWindows();
-    if (!mainWindow.isDestroyed()) mainWindow.destroy();
+    // No editable documents here: a page must not veto an explicit close.
+    // Avoid synchronous storage flush and nested native window destruction
+    // inside the Windows close callback; Chromium persists session data itself.
+    if (!closing) {
+      closing = true;
+      startupNote('main window close requested');
+      setImmediate(() => closeOnlineWindows());
+    }
+  });
+  mainWindow.webContents.on('will-prevent-unload', event => {
+    if (closing) event.preventDefault();
   });
   mainWindow.on('closed', () => {
     win = null; attempt = null; pending = null;
-    closeOnlineWindows();
     startupNote('main window closed');
-    // Normal Electron quit first. A background component update must not leave
-    // an invisible running player after the user deliberately closed the hub.
-    const deadline = setTimeout(() => { startupNote('shutdown deadline'); app.exit(0); }, 5000);
-    app.once('quit', () => clearTimeout(deadline));
-    app.quit();
+    setImmediate(() => {
+      closeOnlineWindows();
+      const deadline = setTimeout(() => { startupNote('shutdown deadline'); app.exit(0); }, 5000);
+      app.once('quit', () => clearTimeout(deadline));
+      app.quit();
+    });
   });
 }
 
@@ -277,5 +282,5 @@ else {
     try { electron.dialog.showErrorBox(title(), app.getLocale().startsWith('pl') ? 'Nie udało się uruchomić okna online. Spróbuj ponownie.' : 'The online window could not start. Please retry.'); } catch { /* no UI */ }
     app.quit();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => setImmediate(() => app.quit()));
 }
