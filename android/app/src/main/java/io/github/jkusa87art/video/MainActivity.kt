@@ -61,7 +61,7 @@ class MainActivity : Activity() {
     private val offlineUrl = "https://appassets.androidplatform.net/assets/offline.html"
 
     private companion object {
-        const val BASE = "https://jkusa87-art.github.io/wideo/"
+        const val BASE = SecurityPolicy.BASE
         private val AD_HOSTS = listOf(
             "doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com",
             "imasdk.googleapis.com", "2mdn.net", "moatads.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",

@@ -19,10 +19,10 @@ for i in $(seq 1 12); do
   if grep -Fq "$pkg/.MainActivity" /tmp/video-resumed.log; then
     adb shell uiautomator dump /sdcard/video-startup.xml >/dev/null || continue
     adb pull /sdcard/video-startup.xml /tmp/video-startup.xml >/dev/null
-    if grep -Eiq 'Trending|Na czasie|Subscriptions|Subskrypcje|No internet connection|Brak połączenia z internetem|Try again|Spróbuj ponownie' /tmp/video-startup.xml && ! grep -Eiq 'WebView could not start|Nie można uruchomić komponentu' /tmp/video-startup.xml; then
+    if grep -Eiq 'Trending|Na czasie|Subscriptions|Subskrypcje' /tmp/video-startup.xml && ! grep -Eiq 'WebView could not start|Nie można uruchomić komponentu|No internet connection|Brak połączenia z internetem' /tmp/video-startup.xml; then
       adb logcat -d -b crash > /tmp/video-crash.log
       if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
-      echo 'Android launch after installation/update showed online or offline UI without crash'
+      echo 'Android launch after installation/update showed actual online hub without crash'
       exit 0
     fi
   fi
