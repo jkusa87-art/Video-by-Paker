@@ -272,6 +272,26 @@ jobs:
               return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) &&
                 (title.ToString() == "Video by Paker" || title.ToString() == "Wideo by Paker");
             }
+            [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr param);
+            public static string DescribeWindows(uint pid) {
+              var result = new StringBuilder();
+              EnumWindows((hwnd, param) => {
+                uint owner;
+                GetWindowThreadProcessId(hwnd, out owner);
+                if (owner != pid || !IsWindowVisible(hwnd)) return true;
+                var title = new StringBuilder(2048);
+                GetWindowText(hwnd, title, title.Capacity);
+                result.AppendLine("Window: " + title);
+                EnumChildWindows(hwnd, (child, data) => {
+                  var value = new StringBuilder(4096);
+                  GetWindowText(child, value, value.Capacity);
+                  if (value.Length > 0) result.AppendLine(value.ToString());
+                  return true;
+                }, IntPtr.Zero);
+                return true;
+              }, IntPtr.Zero);
+              return result.ToString();
+            }
             public static IntPtr FindOnlineWindow(uint pid) {
               IntPtr found = IntPtr.Zero;
               EnumWindows((hwnd, param) => {
@@ -335,6 +355,7 @@ jobs:
               if (Test-Path $log) { Get-Content $log | Out-Host }
             }
             if (!$exited) {
+              Write-Host ([PakerWindowProbe]::DescribeWindows([uint32]$process.Id))
               Get-Process "Video by Paker" -ErrorAction SilentlyContinue | Select-Object Id,Path,MainWindowHandle,MainWindowTitle,Responding | Format-Table | Out-Host
               throw "Online hub did not close normally (WM_CLOSE sent=$sent)"
             }
