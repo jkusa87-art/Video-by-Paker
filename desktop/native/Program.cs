@@ -94,10 +94,10 @@ internal sealed class PlayerWindow : Form
         file.DropDownItems.Add("Audio CD", null, (_,_) => ChooseDrive(true));
         file.DropDownItems.Add(T("Wyczyść kolejkę","Clear queue"), null, (_,_) => { Stop(); items.Clear(); queue.Items.Clear(); index=-1; });
         var audio = new ToolStripMenuItem(T("Dźwięk","Audio"));
-        audio.DropDownOpening += (_,_) => FillTracks(audio, player.AudioTrackDescription, id => player.SetAudioTrack(id));
+        audio.DropDownOpening += (_,_) => FillTracks(audio, player.AudioTrackDescription?.Select(tr=>(tr.Id,tr.Name)), id => player.SetAudioTrack(id));
         var subs = new ToolStripMenuItem(T("Napisy","Subtitles"));
         subs.DropDownOpening += (_,_) => {
-            FillTracks(subs, player.SpuDescription, id => player.SetSpu(id));
+            FillTracks(subs, player.SpuDescription?.Select(tr=>(tr.Id,tr.Name)), id => player.SetSpu(id));
             subs.DropDownItems.Add(T("Dodaj plik napisów…","Add subtitle file…"),null,(_,_) => {
                 if(media == null) return;
                 using var d = new OpenFileDialog{Filter="Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub|All files|*.*"};
@@ -149,9 +149,9 @@ internal sealed class PlayerWindow : Form
         foreach(Control c in controls.Controls){c.BackColor=bg;c.ForeColor=fg;}
         foreach(ToolStripMenuItem item in menu.Items) { item.ForeColor=fg;item.BackColor=bg; }
     }
-    static void FillTracks(ToolStripMenuItem item, TrackDescription[]? tracks, Action<int> select) {
+    static void FillTracks(ToolStripMenuItem item, IEnumerable<(int Id,string? Name)>? tracks, Action<int> select) {
         item.DropDownItems.Clear();
-        foreach(var tr in tracks ?? Array.Empty<TrackDescription>()) { int id=tr.Id; item.DropDownItems.Add(tr.Name??id.ToString(),null,(_,_)=>select(id)); }
+        foreach(var tr in tracks ?? Array.Empty<(int Id,string? Name)>()) { int id=tr.Id; item.DropDownItems.Add(tr.Name??id.ToString(),null,(_,_)=>select(id)); }
     }
     void ChooseFiles() {
         using var d=new OpenFileDialog{Multiselect=true,Filter=T("Multimedia|","Media|")+string.Join(";",Extensions.Where(x=>x!=".dat").Select(x=>"*"+x))+"|All files|*.*"};
