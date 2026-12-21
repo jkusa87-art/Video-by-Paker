@@ -3,7 +3,7 @@
   "version": "2.0.3",
   "description": "Video by Paker — multimedia offline (Windows) i YouTube",
   "main": "main.js",
-  "author": "jkusa87-art",
+  "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",
   "scripts": {
     "start": "electron .",
