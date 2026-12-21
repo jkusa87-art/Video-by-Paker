@@ -5,8 +5,9 @@ import java.net.URI
 import java.util.Locale
 
 internal object SecurityPolicy {
-    const val BASE = "https://jkusa87-art.github.io/wideo/"
-    const val ORIGIN = "https://jkusa87-art.github.io"
+    const val BASE = "https://pakersoft.com/wideo/"
+    const val ORIGIN = "https://pakersoft.com"
+    const val AUTH_REDIRECT = "https://jkusa87-art.github.io/wideo/auth.html"
     const val TTL = 10 * 60 * 1000L
     data class Attempt(val state: String, val at: Long)
     val sites = mapOf("twitch" to "twitch.tv", "vimeo" to "vimeo.com", "dailymotion" to "dailymotion.com",
@@ -18,7 +19,7 @@ internal object SecurityPolicy {
     }
     fun main(value: String?): Boolean {
         val u = https(value ?: "") ?: return false
-        return u.host == "jkusa87-art.github.io" && u.rawPath in listOf("/wideo/", "/wideo/index.html")
+        return u.host == "pakersoft.com" && u.rawPath in listOf("/wideo/", "/wideo/index.html")
     }
     fun site(value: String, id: String): Boolean {
         val u = https(value) ?: return false
@@ -32,7 +33,7 @@ internal object SecurityPolicy {
         val p = Uri.parse(value)
         if (listOf("state", "redirect_uri", "response_type", "scope", "client_id").any { p.getQueryParameters(it).size != 1 }) return null
         val state = p.getQueryParameter("state") ?: return null
-        if (!Regex("android\\.[0-9a-f]{64}").matches(state) || p.getQueryParameter("redirect_uri") != BASE + "auth.html" ||
+        if (!Regex("android\\.[0-9a-f]{64}").matches(state) || p.getQueryParameter("redirect_uri") != AUTH_REDIRECT ||
             p.getQueryParameter("response_type") != "token" || p.getQueryParameter("scope") != "https://www.googleapis.com/auth/youtube.readonly" ||
             p.getQueryParameter("client_id").isNullOrEmpty()) return null
         return Attempt(state, now)

@@ -3,7 +3,7 @@
 <style>html,body{margin:0;height:100%;font:15px/1.5 "Segoe UI",system-ui,Roboto,sans-serif;background:#0f1420;color:#e7ecf6;display:flex;align-items:center;justify-content:center;text-align:center}
 @media(prefers-color-scheme:light){html,body{background:#f4f6fb;color:#1a2233}}
 img{width:110px;height:110px}button{margin-top:14px;padding:10px 20px;border:none;border-radius:10px;background:#ff7a1a;color:#fff;font:inherit;font-weight:600;cursor:pointer}</style></head>
-<body><div><img src="icon.png" alt=""><p id="m"></p><button id="b"></button></div>
+<body><div><img src="icon.png" alt=""><p id="m"></p><button id="b"></button> <button id="online" hidden></button> <button id="local" hidden></button></div>
 <script>
 // Brak internetu: komunikat w 14 językach (wybrany w programie, inaczej systemowy, inaczej angielski)
 var M = { pl: ['Brak połączenia z internetem. Wideo by Paker potrzebuje internetu.', 'Spróbuj ponownie'], en: ['No internet connection. Video by Paker needs the internet.', 'Try again'], de: ['Keine Internetverbindung. Video by Paker braucht das Internet.', 'Erneut versuchen'], fr: ['Pas de connexion Internet. Vidéo by Paker a besoin d’Internet.', 'Réessayer'], es: ['Sin conexión a Internet. Vídeo by Paker necesita Internet.', 'Reintentar'], it: ['Nessuna connessione a Internet. Video by Paker ha bisogno di Internet.', 'Riprova'], pt: ['Sem ligação à Internet. O Vídeo by Paker precisa de Internet.', 'Tentar novamente'], nl: ['Geen internetverbinding. Video by Paker heeft internet nodig.', 'Opnieuw proberen'], cs: ['Žádné připojení k internetu. Video by Paker potřebuje internet.', 'Zkusit znovu'], sk: ['Žiadne pripojenie na internet. Video by Paker potrebuje internet.', 'Skúsiť znova'], uk: ['Немає з’єднання з інтернетом. Відео by Paker потребує інтернету.', 'Спробувати знову'], ru: ['Нет подключения к интернету. Видео by Paker нужен интернет.', 'Повторить'], tr: ['İnternet bağlantısı yok. Video by Paker internet gerektirir.', 'Tekrar dene'], zh: ['没有网络连接。视频 by Paker 需要联网。', '重试'] };
@@ -12,6 +12,9 @@ if (!M[l]) l = (new URLSearchParams(location.search).get('lang') || navigator.la
 if (!M[l]) l = 'en';
 document.getElementById('m').textContent = M[l][0];
 var b = document.getElementById('b'); b.textContent = M[l][1];
-b.onclick = function () { if (window.paker && window.paker.retry) window.paker.retry(); else if (window.PakerAndroid && window.PakerAndroid.retry) window.PakerAndroid.retry(); else location.href = 'https://jkusa87-art.github.io/wideo/'; };
+b.onclick = function () { if (window.paker && window.paker.retry) window.paker.retry(); else if (window.PakerAndroid && window.PakerAndroid.retry) window.PakerAndroid.retry(); else location.href = 'https://pakersoft.com/wideo/'; };
+var text = {pl:['Otwórz wersję online','Filmy i muzyka z dysku'],en:['Open online','Local movies and music'],de:['Online öffnen','Lokale Filme und Musik'],fr:['Ouvrir en ligne','Films et musique locaux'],es:['Abrir en línea','Películas y música locales'],it:['Apri online','Film e musica locali'],pt:['Abrir online','Filmes e música locais'],nl:['Online openen','Lokale films en muziek'],cs:['Otevřít online','Místní filmy a hudba'],sk:['Otvoriť online','Miestne filmy a hudba'],uk:['Відкрити онлайн','Локальні фільми та музика'],ru:['Открыть онлайн','Локальные фильмы и музыка'],tr:['Çevrimiçi aç','Yerel film ve müzik'],zh:['在线打开','本地电影和音乐']}[l] || ['Open online','Local movies and music'];
+if(window.paker && window.paker.openOnline){var o=document.getElementById('online');o.textContent=text[0];o.hidden=false;o.onclick=()=>window.paker.openOnline();}
+if(window.paker && window.paker.openLocal){var p=document.getElementById('local');p.textContent=text[1];p.hidden=false;p.onclick=()=>window.paker.openLocal();}
 window.addEventListener('online', function () { b.click(); });
 </script></body></html>
