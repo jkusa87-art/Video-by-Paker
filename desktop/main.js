@@ -12,10 +12,12 @@ const { pathToFileURL } = require('url');
 const BASE = S.BASE;
 const SCHEME = 'paker-video';
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
-let win = null, attempt = null, pending = null;
+let win = null, attempt = null, pending = null, shuttingDown = false;
+function startupNote(message) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'startup.log'), String(message) + '\n'); } catch { /* diagnostic only */ } }
+process.on('uncaughtExceptionMonitor', err => startupNote('uncaught: ' + String(err?.stack || err?.name || 'Error').replace(/https?:\/\/[^\s)]+/g, '[url]').slice(0, 4000)));
 const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
-const trusted = e => win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
-const retryTrusted = e => trusted(e) || (win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
+const trusted = e => !shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
+const retryTrusted = e => trusted(e) || (!shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
 
 const TITLES = { pl: 'Wideo by Paker', en: 'Video by Paker', de: 'Video by Paker', fr: 'Vidéo by Paker', es: 'Vídeo by Paker', it: 'Video by Paker', pt: 'Vídeo by Paker', nl: 'Video by Paker', cs: 'Video by Paker', sk: 'Video by Paker', uk: 'Відео by Paker', ru: 'Видео by Paker', tr: 'Video by Paker', zh: '视频 by Paker' };
 const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
@@ -36,7 +38,7 @@ function authFrom(argv) {
   return q;
 }
 function deliver(q) {
-  if (!q || !win || win.isDestroyed()) return;
+  if (shuttingDown || !q || !win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
   if (!S.mainPage(win.webContents.getURL()) || win.webContents.isLoading()) { pending = {q, at:Date.now()}; return; }
@@ -49,6 +51,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
 function writeSettings(o) { try { fs.writeFileSync(settingsFile(), JSON.stringify(o)); } catch { /* brak zapisu */ } }
 let engine;
+let filterRefreshAbort = null;
 let adblockEnabled = true;
 const filtered = new WeakSet();
 function filterSite(ses) {
@@ -108,8 +111,18 @@ async function startAdBlock() {
     const base = 'https://filters.adtidy.org/extension/ublock/filters/2.txt';
     const easylist = 'https://easylist.to/easylist/easylist.txt';
     const easyprivacy = 'https://easylist.to/easylist/easyprivacy.txt';
+    // Keep filter downloads separate from authenticated media sessions. The
+    // Chromium network stack avoids the Node/Undici TLS parser assertion seen
+    // in the Windows installed-hub lifecycle test.
+    const filterSession = session.fromPartition('filter-list-downloads');
+    const controller = new AbortController();
+    filterRefreshAbort = controller;
     async function checkedFetch(url) {
-      const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'follow' });
+      const response = await filterSession.fetch(url, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+        credentials: 'omit', cache: 'no-store', redirect: 'follow',
+        bypassCustomProtocolHandlers: true
+      });
       if (!response.ok) throw new Error('Filter list HTTP ' + response.status);
       const body = await response.text();
       if (body.length < 1000 || body.length > 20000000 || /^\\s*</.test(body)) throw new Error('Invalid filter list');
@@ -117,20 +130,22 @@ async function startAdBlock() {
     }
     async function fetchList(url) {
       if (url !== base) return checkedFetch(url);
-      try { return await checkedFetch(base); } catch { return checkedFetch(easylist); }
+      try { return await checkedFetch(base); } catch (error) { if (controller.signal.aborted) throw error; return checkedFetch(easylist); }
     }
     try {
       const next = await ElectronBlocker.fromLists(fetchList,[U+'filters/filters.txt',U+'filters/quick-fixes.txt',U+'filters/unbreak.txt',U+'filters/badware.txt',base,easyprivacy]);
+      if (shuttingDown) return;
       installAdblock(next);
       try { fs.writeFileSync(file, next.serialize()); } catch { /* cache unavailable */ }
-    } catch (e) { console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
+    } catch (e) { if (!controller.signal.aborted) console.warn('Adblock refresh failed; retaining local/cached rules:', e.message); }
+    finally { if (filterRefreshAbort === controller) filterRefreshAbort = null; }
   } catch (e) { console.warn('Adblock:', e.message); }
 }
 
 // Serwisy w osobnych oknach programu: każdy ma własną, zapamiętaną sesję (logowanie), a okno nie ma mostu do programu.
 const siteWins = new Map();
 function openSite(url, id) {
-  if (!S.siteAllowed(url, id)) return;
+  if (shuttingDown || !S.siteAllowed(url, id)) return;
   const old = siteWins.get(id);
   if (old && !old.isDestroyed()) { if (old.isMinimized()) old.restore(); old.focus(); return; }
   const w = new BrowserWindow({
@@ -167,27 +182,58 @@ function closeOnlineWindows() {
 }
 
 function createWindow() {
+  startupNote('creating online window');
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 640, minHeight: 480, backgroundColor: '#0f1420', title: title(),
-    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: process.platform !== 'win32', show: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.on('page-title-updated', (e) => { e.preventDefault(); win.setTitle(title()); });
+  const mainWindow = win;
+  const contents = mainWindow.webContents;
+  let closing = false;
+  const alive = () => !closing && !mainWindow.isDestroyed() && !contents.isDestroyed();
+  mainWindow.on('page-title-updated', (e) => { e.preventDefault(); if (alive()) mainWindow.setTitle(title()); });
+  win.show();
+  startupNote('online window shown');
   win.loadURL(BASE).catch(() => {});
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
-  win.webContents.setWindowOpenHandler(({ url }) => { if (S.mainPage(win.webContents.getURL())) external(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (alive() && S.mainPage(contents.getURL())) external(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => {
     if (S.mainPage(url)) return;
     e.preventDefault();
   });
   win.webContents.on('will-redirect', (e, url, _inPlace, isMainFrame) => { if (isMainFrame && !S.mainPage(url)) e.preventDefault(); });
   win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
-    if (isMain && code !== -3 && S.mainPage(url)) win.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
+    if (alive() && isMain && code !== -3 && S.mainPage(url)) mainWindow.loadFile(path.join(__dirname, 'offline.html'), { query: { lang: app.getLocale() } }).catch(() => {});
   });
   win.webContents.on('did-finish-load', () => {
-    if (pending && S.mainPage(win.webContents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
+    if (alive() && pending && S.mainPage(contents.getURL())) { const p = pending; pending = null; if (Date.now() - p.at <= S.TTL) deliver(p.q); }
   });
-  win.on('closed', () => { win = null; attempt = null; pending = null; closeOnlineWindows(); });
+  mainWindow.on('close', event => {
+    // No editable documents here: a page must not veto an explicit close.
+    // Avoid synchronous storage flush and nested native window destruction
+    // inside the Windows close callback; Chromium persists session data itself.
+    if (!closing) {
+      closing = true;
+      shuttingDown = true;
+      filterRefreshAbort?.abort();
+      startupNote('main window close requested');
+      setImmediate(() => closeOnlineWindows());
+    }
+  });
+  mainWindow.webContents.on('will-prevent-unload', event => {
+    if (closing) event.preventDefault();
+  });
+  mainWindow.on('closed', () => {
+    win = null; attempt = null; pending = null;
+    startupNote('main window closed');
+    setImmediate(() => {
+      closeOnlineWindows();
+      const deadline = setTimeout(() => { startupNote('shutdown deadline'); app.exit(0); }, 5000);
+      app.once('quit', () => clearTimeout(deadline));
+      app.quit();
+    });
+  });
 }
 
 function startLocalPlayer(args = []) {
@@ -196,13 +242,13 @@ function startLocalPlayer(args = []) {
   if (!fs.existsSync(exe)) return false;
   const paths = args.filter(a => typeof a === 'string' && path.isAbsolute(a) && !a.startsWith('--') && fs.existsSync(a));
   try {
-    const child = spawn(exe, paths, {cwd: path.dirname(exe), detached: true, stdio: 'ignore', windowsHide: false});
+    const child = spawn(exe, ['--local', ...paths], {cwd: path.dirname(exe), detached: true, stdio: 'ignore', windowsHide: false});
     child.on('error', () => { if (!win) createWindow(); });
     child.unref();
     return true;
   } catch { return false; }
 }
-const localLaunch = argv => process.platform === 'win32' && !argv.includes('--online') && !argv.some(a => a.startsWith(SCHEME + '://'));
+const localLaunch = argv => process.platform === 'win32' && !argv.includes('--online') && !argv.some(a => a.startsWith(SCHEME + '://')) && (argv.includes('--local') || argv.slice(1).some(a => typeof a === 'string' && path.isAbsolute(a) && fs.existsSync(a)));
 Menu.setApplicationMenu(null);
 if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
 else app.setAsDefaultProtocolClient(SCHEME);
@@ -210,7 +256,7 @@ else app.setAsDefaultProtocolClient(SCHEME);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   // A cold-start callback has no live authorization attempt and is ignored.
-  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (!shuttingDown && win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
   ipcMain.handle('open-external', (e, url) => trusted(e) && external(url));
   ipcMain.handle('open-brave', (e, url) => {
@@ -225,23 +271,34 @@ else {
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
+  ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
   ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\\.)?youtube(-nocookie)?\\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
   ipcMain.handle('retry', e => { if (retryTrusted(e)) win.loadURL(BASE).catch(() => {}); });
   app.whenReady().then(async () => {
+    try { fs.writeFileSync(path.join(app.getPath('userData'), 'startup.log'), 'start\n'); } catch { /* diagnostic only */ }
     if (localLaunch(process.argv) && startLocalPlayer(process.argv.slice(1))) { app.quit(); return; }
     const pl=app.getLocale().startsWith('pl');
     const menuItems=[{label:pl?'Blokuj reklamy':'Block ads',type:'checkbox',checked:readSettings().adblock!==false,click:item=>setAdblockState(item.checked)},{role:'quit'}];
     if(process.platform==='win32') menuItems.unshift({label:pl?'Odtwarzacz lokalny':'Local player',click:()=>startLocalPlayer()});
     Menu.setApplicationMenu(Menu.buildFromTemplate([{label:pl?'Multimedia':'Media',submenu:menuItems}]));
-    // Widevine (DRM dla Netflixa, HBO Max itd. w oknach serwisów): moduł pobiera się przy pierwszym uruchomieniu (Electron od castlabs)
-    const widevine = electron.components && electron.components.whenReady ? electron.components.whenReady().catch(() => {}) : null;
-    await Promise.race([startAdBlock(), new Promise((r) => setTimeout(r, 6000))]);
-    if (widevine) await Promise.race([widevine, new Promise((r) => setTimeout(r, 15000))]);
-    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
-    session.defaultSession.setPermissionCheckHandler((wc, permission) => !!win && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
+    startupNote('ready');
+    // Baseline/cached filters install synchronously before the first navigation;
+    // fetching updates must never delay the application window.
+    const refresh = startAdBlock();
+    refresh.catch(() => startupNote('adblock refresh failed'));
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => !shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
     createWindow();
+    // Widevine provisioning runs independently; an unavailable component must
+    // not prevent YouTube or other services from opening the main window.
+    Promise.resolve().then(() => electron.components?.whenReady?.()).catch(() => startupNote('DRM component unavailable'));
+  }).catch(err => {
+    startupNote('startup error: ' + (err?.name || 'Error'));
+    console.error('Video startup failed:', err);
+    try { electron.dialog.showErrorBox(title(), app.getLocale().startsWith('pl') ? 'Nie udało się uruchomić okna online. Spróbuj ponownie.' : 'The online window could not start. Please retry.'); } catch { /* no UI */ }
+    app.quit();
   });
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => setImmediate(() => app.quit()));
 }
