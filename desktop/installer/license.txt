@@ -9,7 +9,7 @@ Videos play in the official YouTube player; using YouTube is subject to the YouT
 (https://www.youtube.com/t/terms) and the Google Privacy Policy (https://policies.google.com/privacy).
 The program's name and logo are not covered by the GPL – modified versions must use a different name. YouTube is a trademark of Google LLC.
 Kod źródłowy / Source code: https://github.com/jkusa87-art/Video-by-Paker
-Biblioteki / Libraries: Electron (MIT).
+Biblioteki / Libraries: Electron for Content Security (MIT, castLabs), Ghostery Adblocker (MPL-2.0), LibVLC / VLC (LGPL-2.1+, moduły / modules GPL-2.0), LibVLCSharp (LGPL-2.1), AndroidX (Apache-2.0).
 
 ------------------------------------------------------------
 
