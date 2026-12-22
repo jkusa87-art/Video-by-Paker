@@ -1,3 +1,6 @@
+## Całe Twoje Wideo by Paker 2.1.1
+Odinstalowanie usuwa skróty programu z pulpitu i menu Start, a obce zostawia. / Uninstalling removes the program’s shortcuts and leaves others alone.
+
 ## Całe Twoje Wideo by Paker 2.1.0
 
 - Nowa nazwa: **Całe Twoje Wideo** (wcześniej Wideo by Paker), po angielsku **All Your Video**. Nazwa jest przetłumaczona na 14 języków. Ustawienia, listy i logowania zostają.

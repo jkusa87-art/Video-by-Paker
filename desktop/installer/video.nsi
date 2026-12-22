@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define EXE "Video by Paker.exe"
 !define PLAYER "player\PakerPlayer.exe"
 !ifndef VERSION
-  !define VERSION "2.1.0"
+  !define VERSION "2.1.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
@@ -31,6 +31,7 @@ VIAddVersionKey "CompanyName" "Paker"
 !include "FileFunc.nsh"
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
+!include "skroty.nsh"
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -439,6 +440,8 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Paker\Video"
   DeleteRegKey HKLM "Software\Classes\paker-video"
   DeleteRegKey HKCU "Software\Classes\paker-video"
+  !insertmacro PakerUsunSkroty "$INSTDIR\${EXE}" all
+  !insertmacro PakerUsunSkroty "$INSTDIR\${PLAYER}" all
   Delete "$SMPROGRAMS\Video by Paker.lnk"
   Delete "$SMPROGRAMS\Vidéo by Paker.lnk"
   Delete "$SMPROGRAMS\Vídeo by Paker.lnk"
