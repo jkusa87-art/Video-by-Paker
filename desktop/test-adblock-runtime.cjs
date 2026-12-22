@@ -66,9 +66,12 @@ app.whenReady().then(async()=>{
   const lifecycleStart=source.indexOf('function closeOnlineWindows()');
   const lifecycleEnd=source.indexOf('function createWindow()',lifecycleStart);
   assert.ok(lifecycleStart>=0 && lifecycleEnd>lifecycleStart);
+  // widok strony YouTube zamyka się razem z oknami serwisów
+  vm.runInContext('var youTubeHidden=0; function hideYouTube(){youTubeHidden++}',scope);
   vm.runInContext(source.slice(lifecycleStart,lifecycleEnd)+'\ncloseOnlineWindows();',scope);
   assert.ok(secondary.isDestroyed());
   assert.equal(siteWins.size,0);
+  assert.equal(vm.runInContext('youTubeHidden',scope),1);
   console.log('Online child windows closed; minimization did not destroy the window');
   clearTimeout(timer);
   primary.destroy();server.close();app.exit(0);
