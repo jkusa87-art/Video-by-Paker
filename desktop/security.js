@@ -44,4 +44,6 @@ function authCallback(value, attempt, now = Date.now()) {
     return new URLSearchParams({access_token:token,state:attempt.state,expires_in:String(Math.min(+secs,3600))}).toString();
   } catch { return null; }
 }
-module.exports = { needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
+// Uprawnienia strony w głównym oknie: kopiowanie linku i pełny ekran odtwarzacza. Reszta (kamera, mikrofon, położenie…) zostaje zablokowana.
+const mainPermission = permission => permission === 'clipboard-sanitized-write' || permission === 'fullscreen';
+module.exports = { mainPermission, needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };

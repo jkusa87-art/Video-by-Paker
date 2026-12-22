@@ -206,6 +206,9 @@ function createWindow() {
   let closing = false;
   const alive = () => !closing && !mainWindow.isDestroyed() && !contents.isDestroyed();
   mainWindow.on('page-title-updated', (e) => { e.preventDefault(); if (alive()) mainWindow.setTitle(title()); });
+  // Na pełnym ekranie zostaje sam film, bez paska menu.
+  mainWindow.on('enter-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(false); });
+  mainWindow.on('leave-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(true); });
   win.show();
   startupNote('online window shown');
   // Install handlers before starting navigation. A rejected redirect/load must never leave a blank window.
@@ -328,8 +331,10 @@ else {
     // fetching updates must never delay the application window.
     const refresh = startAdBlock();
     refresh.catch(() => startupNote('adblock refresh failed'));
-    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write'));
-    session.defaultSession.setPermissionCheckHandler((wc, permission) => !shuttingDown && !!win && !win.isDestroyed() && wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && permission === 'clipboard-sanitized-write');
+    // Pełny ekran prosi osadzony odtwarzacz YouTube, więc wystarczy, że prośba wychodzi z naszej strony w głównym oknie.
+    const mainPermission = (wc, permission) => !shuttingDown && !!win && !win.isDestroyed() && !!wc && !wc.isDestroyed() && wc === win.webContents && S.mainPage(wc.getURL()) && S.mainPermission(permission);
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(mainPermission(wc, permission)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => mainPermission(wc, permission));
     createWindow();
     // Widevine provisioning runs independently; an unavailable component must
     // not prevent YouTube or other services from opening the main window.

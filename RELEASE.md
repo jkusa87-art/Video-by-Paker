@@ -1,3 +1,12 @@
+## Całe Twoje Wideo by Paker 2.1.2
+
+- Komputer: działa pełny ekran, także z ikony w odtwarzaczu YouTube, przyciskiem „Pełny ekran” i klawiszem F.
+- Komputer: pod filmem jest głośność z suwakiem i wyciszeniem (klawisze ↑, ↓ i M). Ustawienie jest zapamiętywane.
+- Menu serwisów pokazuje ich oryginalne ikony.
+- W prawym górnym rogu jest jedna ikona ustawień; tryb i język wybiera się w ustawieniach.
+
+Computer: full screen works, also from the icon in the YouTube player, the “Full screen” button and the F key. Volume slider and mute under the video. The service menu shows original icons. A single settings icon in the top right corner.
+
 ## Całe Twoje Wideo by Paker 2.1.1
 Odinstalowanie usuwa skróty programu z pulpitu i menu Start, a obce zostawia. / Uninstalling removes the program’s shortcuts and leaves others alone.
 
