@@ -8,6 +8,8 @@ if (process.isMainFrame) {
     contextBridge.exposeInMainWorld('paker', {
       openExternal: url => ipcRenderer.invoke('open-external', String(url)),
       openInBrave: url => ipcRenderer.invoke('open-brave', String(url)),
+      showYouTube: (id, box) => ipcRenderer.invoke('youtube-show', String(id), box ? { x: +box.x, y: +box.y, width: +box.width, height: +box.height } : null),
+      hideYouTube: () => ipcRenderer.invoke('youtube-hide'),
       openSite: (url,id) => ipcRenderer.invoke('open-site', String(url),String(id)),
       ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}),
       getAdblock: () => ipcRenderer.invoke('get-adblock'),

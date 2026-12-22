@@ -12,7 +12,7 @@ internal object SecurityPolicy {
     data class Attempt(val state: String, val at: Long)
     val sites = mapOf("twitch" to "twitch.tv", "vimeo" to "vimeo.com", "dailymotion" to "dailymotion.com",
         "peertube" to "sepiasearch.org", "archive" to "archive.org", "tvp" to "tvp.pl", "cda" to "cda.pl",
-        "player" to "player.pl", "netflix" to "netflix.com", "hbomax" to "hbomax.com", "disney" to "disneyplus.com", "prime" to "primevideo.com")
+        "player" to "player.pl", "netflix" to "netflix.com", "hbomax" to "hbomax.com", "disney" to "disneyplus.com", "prime" to "primevideo.com", "youtube" to "youtube.com")
     fun https(value: String): URI? {
         if (value.length > 16384 || value.any { it.isWhitespace() || it.isISOControl() || it == '\\' }) return null
         return try { val u = URI(value); if (u.scheme == "https" && !u.host.isNullOrEmpty() && u.userInfo == null && (u.port == -1 || u.port == 443)) u else null } catch (_: Exception) { null }

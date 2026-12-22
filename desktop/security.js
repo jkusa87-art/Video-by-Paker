@@ -5,7 +5,7 @@ const BASE = 'https://pakersoft.com/wideo/';
 const AUTH_REDIRECT = 'https://jkusa87-art.github.io/wideo/auth.html';
 const ORIGIN = new URL(BASE).origin;
 const TTL = 10 * 60 * 1000;
-const SITE_HOSTS = Object.freeze({ twitch:'twitch.tv', vimeo:'vimeo.com', dailymotion:'dailymotion.com', peertube:'sepiasearch.org', archive:'archive.org', tvp:'tvp.pl', cda:'cda.pl', player:'player.pl', netflix:'netflix.com', hbomax:'hbomax.com', disney:'disneyplus.com', prime:'primevideo.com' });
+const SITE_HOSTS = Object.freeze({ twitch:'twitch.tv', vimeo:'vimeo.com', dailymotion:'dailymotion.com', peertube:'sepiasearch.org', archive:'archive.org', tvp:'tvp.pl', cda:'cda.pl', player:'player.pl', netflix:'netflix.com', hbomax:'hbomax.com', disney:'disneyplus.com', prime:'primevideo.com', youtube:'youtube.com' });
 const DRM_SITES = new Set(['netflix', 'hbomax', 'disney', 'prime']);
 const needsDrm = id => DRM_SITES.has(id);
 function httpsUrl(value) {
@@ -23,6 +23,7 @@ function siteAllowed(value, id) {
   const u = httpsUrl(value), host = Object.hasOwn(SITE_HOSTS,id) ? SITE_HOSTS[id] : null;
   return !!u && !!host && (u.hostname === host || u.hostname.endsWith('.' + host));
 }
+const videoId = id => typeof id === 'string' && /^[\w-]{11}$/.test(id);
 function authStart(value, now = Date.now()) {
   const u = httpsUrl(value);
   if (!u || u.origin !== 'https://accounts.google.com' || u.pathname !== '/o/oauth2/v2/auth') return null;
@@ -48,4 +49,4 @@ function authCallback(value, attempt, now = Date.now()) {
 const mainPermission = permission => permission === 'clipboard-sanitized-write' || permission === 'fullscreen';
 // Dwa adresy logowania Google, nic więcej.
 const googleForm = (url, body) => ['https://oauth2.googleapis.com/device/code', 'https://oauth2.googleapis.com/token'].includes(url) && typeof body === 'string' && body.length < 8192;
-module.exports = { googleForm, mainPermission, needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
+module.exports = { videoId, googleForm, mainPermission, needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };

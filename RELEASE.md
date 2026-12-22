@@ -1,3 +1,9 @@
+## Całe Twoje Wideo by Paker 2.1.4
+
+- **Filmy zablokowane przez autora otwierają się w programie.** Gdy autor nie pozwala na odtwarzanie poza YouTube, na komputerze w miejscu odtwarzacza pojawia się zwykła strona YouTube z tym filmem, a na Androidzie otwiera ją przycisk „Odtwórz w programie”. Nie trzeba przechodzić do przeglądarki. Na tej stronie nie działa blokada reklam.
+
+**Videos blocked by their author now open inside the app.** When the author does not allow playback outside YouTube, the computer version shows the regular YouTube page in place of the player, and on Android the “Play in the app” button opens it. The ad blocker does not work on that page.
+
 ## Całe Twoje Wideo by Paker 2.1.3
 
 - **Logowanie raz, a nie co godzinę.** Program pokazuje kod i otwiera stronę Google, na której wystarczy go potwierdzić. Potem sesja odnawia się sama.

@@ -413,6 +413,7 @@ class MainActivity : Activity() {
                     "openYouTubeApp" -> bridge.openYouTubeApp(args.getString(0))
                     "openCastSettings" -> bridge.openCastSettings()
                     "openSite" -> bridge.openSite(args.getString(0), args.getString(1))
+                    "openYouTubePage" -> bridge.openYouTubePage(args.getString(0))
                     "setLang" -> bridge.setLang(args.getString(0))
                     "postForm" -> bridge.postForm(args.getString(0), args.getString(1), args.getString(2))
                     "copyText" -> bridge.copyText(args.getString(0))
@@ -429,7 +430,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry','immersive','setTheme','share','openLocal']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','share','openLocal']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -456,6 +457,11 @@ class MainActivity : Activity() {
         fun openSite(url: String, id: String) {
             if (!SecurityPolicy.site(url, id)) return
             runOnUiThread { startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", id)) }
+        }
+
+        /** Film, którego autor nie pozwala osadzać: zwykła strona YouTube w oknie programu. */
+        fun openYouTubePage(id: String) {
+            if (Regex("[\\w-]{11}").matches(id)) openSite("https://m.youtube.com/watch?v=$id", "youtube")
         }
 
         fun setLang(code: String) {

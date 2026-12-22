@@ -2,7 +2,7 @@
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
 const electron = require('electron');
-const { app, BrowserWindow, shell, Menu, ipcMain, session } = electron;
+const { app, BrowserWindow, WebContentsView, shell, Menu, ipcMain, session } = electron;
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -190,9 +190,51 @@ function openSite(url, id) {
   w.loadURL(url).catch(() => {});
 }
 
+// Film, którego autor nie pozwala osadzać w innych programach: zwykła strona YouTube w miejscu odtwarzacza.
+// Widok nie ma mostu do programu, ma własną sesję i strona pokazuje się w nim bez żadnych zmian (także bez blokady reklam).
+let yt = null; // { view, id, full }
+function hideYouTube() {
+  const y = yt; yt = null; if (!y) return;
+  try { if (y.full && win && !win.isDestroyed()) win.setFullScreen(false); } catch { /* okno zamykane */ }
+  try { if (win && !win.isDestroyed()) win.contentView.removeChildView(y.view); } catch { /* okno zamykane */ }
+  try { if (!y.view.webContents.isDestroyed()) y.view.webContents.close({ waitForBeforeUnload: false }); } catch { /* już zamknięty */ }
+}
+function fitYouTube() {
+  if (!yt || !win || win.isDestroyed()) return;
+  const c = win.getContentBounds();
+  if (yt.full) { yt.view.setBounds({ x: 0, y: 0, width: c.width, height: c.height }); yt.view.setVisible(true); return; }
+  const b = yt.box; if (!b) { yt.view.setVisible(false); return; }
+  const z = win.webContents.getZoomFactor(), n = v => Math.round(v * z);
+  yt.view.setBounds({ x: n(b.x), y: n(b.y), width: Math.min(n(b.width), c.width), height: Math.min(n(b.height), c.height) }); yt.view.setVisible(true);
+}
+function showYouTube(id, box) {
+  if (shuttingDown || !win || win.isDestroyed() || !S.videoId(id)) return;
+  if (box && !['x', 'y', 'width', 'height'].every(k => Number.isFinite(box[k]) && box[k] >= 0 && box[k] < 20000)) return;
+  if (!yt || yt.id !== id) {
+    hideYouTube();
+    const view = new WebContentsView({ webPreferences: { partition: 'persist:site-youtube', contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' } });
+    const wc = view.webContents, mine = { view, id, full: false, box }; yt = mine;
+    view.setBackgroundColor('#0f0f0f');
+    wc.setUserAgent(wc.getUserAgent().replace(/\s?Electron\/\S+/, '').replace(/\s?video-by-paker\/\S+/i, ''));
+    wc.setWindowOpenHandler(({ url }) => { if (S.httpsUrl(url)) external(url); return { action: 'deny' }; });
+    const stay = (e, u) => { if (!S.siteAllowed(u, 'youtube')) { e.preventDefault(); if (S.httpsUrl(u)) external(u); } };
+    wc.on('will-navigate', stay);
+    wc.on('will-redirect', (e, u, _inPlace, isMain) => { if (isMain && !S.siteAllowed(u, 'youtube')) e.preventDefault(); });
+    wc.on('will-prevent-unload', e => e.preventDefault());
+    wc.session.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'fullscreen'));
+    wc.session.setPermissionCheckHandler((_wc, permission) => permission === 'fullscreen');
+    wc.on('enter-html-full-screen', () => { if (yt !== mine) return; mine.full = true; win.setFullScreen(true); if (process.platform === 'win32') win.setMenuBarVisibility(false); fitYouTube(); });
+    wc.on('leave-html-full-screen', () => { if (yt !== mine) return; mine.full = false; win.setFullScreen(false); if (process.platform === 'win32') win.setMenuBarVisibility(true); fitYouTube(); });
+    win.contentView.addChildView(view);
+    wc.loadURL('https://www.youtube.com/watch?v=' + id).catch(() => {});
+  }
+  yt.box = box; fitYouTube();
+}
+
 // Closing the main online window ends all owned service windows and their
 // playback. Minimization is intentionally left to the operating system.
 function closeOnlineWindows() {
+  hideYouTube();
   for (const w of [...siteWins.values()]) if (!w.isDestroyed()) w.destroy();
   siteWins.clear();
 }
@@ -212,6 +254,8 @@ function createWindow() {
   // Na pełnym ekranie zostaje sam film, bez paska menu.
   mainWindow.on('enter-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(false); });
   mainWindow.on('leave-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(true); });
+  mainWindow.on('resize', () => fitYouTube());
+  contents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) hideYouTube(); });
   win.show();
   startupNote('online window shown');
   // Install handlers before starting navigation. A rejected redirect/load must never leave a blank window.
@@ -315,6 +359,8 @@ else {
     if (!exe) { shell.openExternal(url); return; }
     try { const c = spawn(exe, [url], { detached: true, stdio: 'ignore' }); c.on('error', () => shell.openExternal(url)); c.unref(); } catch { shell.openExternal(url); }
   });
+  ipcMain.handle('youtube-show', (e, id, box) => { if (trusted(e) && (box === null || typeof box === 'object')) showYouTube(id, box); });
+  ipcMain.handle('youtube-hide', e => { if (trusted(e)) hideYouTube(); });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
   ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
