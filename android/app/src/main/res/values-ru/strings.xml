@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Видео by Paker</string>
+    <string name="app_name">Все ваши видео by Paker</string>
     <string name="no_app">Нет приложения, которое откроет этот адрес</string>
+    <string name="local_title">Видео на устройстве</string>
+    <string name="local_search">Поиск по названию</string>
+    <string name="local_open">Открыть файл</string>
+    <string name="local_perm">Разрешите доступ к видео, чтобы увидеть список. Программа никуда их не отправляет.</string>
+    <string name="local_allow">Разрешить</string>
+    <string name="local_more">Выбрать ещё</string>
+    <string name="local_empty">Видео не найдены.</string>
+    <string name="local_error">Не удаётся воспроизвести этот файл.</string>
+    <string name="local_back">Назад</string>
 </resources>

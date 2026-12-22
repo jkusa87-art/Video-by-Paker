@@ -1,6 +1,6 @@
-# Wideo by Paker
+# Całe Twoje Wideo by Paker
 
-**YouTube w oknie Paker** – na Windows, Androida, Linuksa i w przeglądarce: https://jkusa87-art.github.io/wideo/
+**YouTube, Netflix, CDA i filmy z dysku w jednym programie** – na Windows, Androida, Linuksa i w przeglądarce: https://jkusa87-art.github.io/wideo/
 
 - filmy odtwarza **oficjalny odtwarzacz YouTube** (IFrame Player API), więc działają tak jak na YouTube – łącznie z reklamami, chyba że konto ma YouTube Premium,
 - wyszukiwanie, „Na czasie”, kanały i playlisty (YouTube Data API v3),
@@ -34,6 +34,9 @@ Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/S
 
 ## Blokada reklam
 Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z listami EasyList/uBlock), który działa w oknie programu razem z odtwarzaczem YouTube. Wersja na Androida ma prosty filtr żądań reklamowych. Skuteczność zależy od YouTube, który zmienia swój kod, więc listy trzeba odświeżać (komputer robi to sam).
+
+## Własne filmy
+Windows: filmy i muzyka z dysku, napisy, DVD-Video i Audio CD. Android: „Filmy z urządzenia” w zakładce „Ty” i w „Serwisach” – pliki z pamięci telefonu, także bez internetu. Program nigdzie ich nie wysyła.
 
 ## Serwisy
 Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Na Windows Netflix, HBO Max, Disney+ i Prime Video otwierają się w oknie Microsoft Edge, bo do odtwarzania w oknie programu potrzebny jest podpis VMP wydania.

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Video by Paker</string>
+    <string name="app_name">All Your Video by Paker</string>
     <string name="no_app">No app can open this address</string>
+    <string name="local_title">Videos on this device</string>
+    <string name="local_search">Search by name</string>
+    <string name="local_open">Open file</string>
+    <string name="local_perm">Allow access to videos to see them listed. The app does not send them anywhere.</string>
+    <string name="local_allow">Allow</string>
+    <string name="local_more">Select more</string>
+    <string name="local_empty">No videos found.</string>
+    <string name="local_error">This file cannot be played.</string>
+    <string name="local_back">Back</string>
 </resources>

@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Video by Paker</string>
+    <string name="app_name">Všechna vaše videa by Paker</string>
     <string name="no_app">Žádná aplikace tuto adresu neotevře</string>
+    <string name="local_title">Videa v zařízení</string>
+    <string name="local_search">Hledat podle názvu</string>
+    <string name="local_open">Otevřít soubor</string>
+    <string name="local_perm">Povolte přístup k videím, aby se zobrazil seznam. Program je nikam neodesílá.</string>
+    <string name="local_allow">Povolit</string>
+    <string name="local_more">Vybrat další</string>
+    <string name="local_empty">Nebyla nalezena žádná videa.</string>
+    <string name="local_error">Tento soubor nelze přehrát.</string>
+    <string name="local_back">Zpět</string>
 </resources>

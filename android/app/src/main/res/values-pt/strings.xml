@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Vídeo by Paker</string>
+    <string name="app_name">Todos os seus vídeos by Paker</string>
     <string name="no_app">Nenhum app pode abrir este endereço</string>
+    <string name="local_title">Vídeos do dispositivo</string>
+    <string name="local_search">Pesquisar por nome</string>
+    <string name="local_open">Abrir ficheiro</string>
+    <string name="local_perm">Permita o acesso aos vídeos para ver a lista. O programa não os envia para lado nenhum.</string>
+    <string name="local_allow">Permitir</string>
+    <string name="local_more">Escolher mais</string>
+    <string name="local_empty">Nenhum vídeo encontrado.</string>
+    <string name="local_error">Não é possível reproduzir este ficheiro.</string>
+    <string name="local_back">Voltar</string>
 </resources>

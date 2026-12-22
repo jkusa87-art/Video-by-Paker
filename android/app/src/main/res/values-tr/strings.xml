@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Video by Paker</string>
+    <string name="app_name">Tüm Videolarınız by Paker</string>
     <string name="no_app">Bu adresi açabilecek uygulama yok</string>
+    <string name="local_title">Cihazdaki videolar</string>
+    <string name="local_search">Ada göre ara</string>
+    <string name="local_open">Dosya aç</string>
+    <string name="local_perm">Listeyi görmek için videolara erişime izin verin. Program onları hiçbir yere göndermez.</string>
+    <string name="local_allow">İzin ver</string>
+    <string name="local_more">Daha fazla seç</string>
+    <string name="local_empty">Video bulunamadı.</string>
+    <string name="local_error">Bu dosya oynatılamıyor.</string>
+    <string name="local_back">Geri</string>
 </resources>

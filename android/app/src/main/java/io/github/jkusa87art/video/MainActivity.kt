@@ -41,7 +41,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/** Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
+/** Całe Twoje Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
  *  Filmy odtwarza oficjalny odtwarzacz YouTube. Logowanie Google odbywa się w przeglądarce, a token wraca
  *  adresem paker-video://auth?…; dopasowanie do aktywnego logowania jest wymagane. */
 class MainActivity : Activity() {
@@ -107,6 +107,7 @@ class MainActivity : Activity() {
                 val u = request.url.toString()
                 if (!request.isForMainFrame) return false
                 if (SecurityPolicy.main(u) || u == offlineUrl) return false
+                if (u == "paker-local://open") { if (view.url == offlineUrl) openLocal(); return true }
                 if (request.hasGesture() && SecurityPolicy.https(u) != null) openExternal(u)
                 return true
             }
@@ -200,7 +201,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(32, 32, 32, 32)
         }
-        val title = TextView(this).apply { text = "Video by Paker"; textSize = 24f }
+        val title = TextView(this).apply { text = getString(R.string.app_name); textSize = 24f }
         val message = TextView(this).apply {
             text = if (pl) "Nie można uruchomić komponentu Android System WebView. Spróbuj ponownie lub otwórz wersję online." else "Android System WebView could not start. Retry or open the online version."
             gravity = Gravity.CENTER
@@ -208,6 +209,7 @@ class MainActivity : Activity() {
         panel.addView(title)
         panel.addView(message)
         panel.addView(Button(this).apply { text = if (pl) "Spróbuj ponownie" else "Retry"; setOnClickListener { recreate() } })
+        panel.addView(Button(this).apply { text = getString(R.string.local_title); setOnClickListener { openLocal() } })
         panel.addView(Button(this).apply { text = if (pl) "Otwórz online" else "Open online"; setOnClickListener { openExternal(BASE) } })
         root.addView(panel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -322,6 +324,9 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    /** Filmy z pamięci telefonu – bez internetu i bez logowania. */
+    private fun openLocal() = startActivity(Intent(this, LocalActivity::class.java))
+
     private fun tr(id: Int): String = (texts ?: this).getString(id)
 
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
@@ -414,6 +419,7 @@ class MainActivity : Activity() {
                     "retry" -> bridge.retry()
                     "immersive" -> bridge.immersive(args.getBoolean(0))
                     "setTheme" -> bridge.setTheme(args.getBoolean(0))
+                    "openLocal" -> runOnUiThread { openLocal() }
                     "share" -> bridge.share(args.getString(0), args.optString(1))
                 }
             } catch (_: Exception) { /* invalid message */ }
@@ -423,7 +429,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry','immersive','setTheme','share']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry','immersive','setTheme','share','openLocal']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -457,6 +463,7 @@ class MainActivity : Activity() {
             val cfg = Configuration(resources.configuration)
             cfg.setLocale(Locale.forLanguageTag(code))
             texts = createConfigurationContext(cfg)
+            Local.prefs(this@MainActivity).edit().putString("lang", code).apply()
         }
 
         /** Żądanie POST (formularz) do Google – logowanie kodem na telewizorze; odpowiedź wraca do window.onNativePost. */
@@ -496,7 +503,7 @@ class MainActivity : Activity() {
         fun copyText(text: String) {
             runOnUiThread {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Wideo by Paker", text))
+                cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
             }
         }
 
@@ -508,6 +515,7 @@ class MainActivity : Activity() {
         /** Paski systemowe w kolorze programu (jasny albo ciemny motyw). */
         @Suppress("DEPRECATION")
         fun setTheme(dark: Boolean) {
+            Local.prefs(this@MainActivity).edit().putBoolean("dark", dark).apply()
             runOnUiThread {
                 val color = Color.parseColor(if (dark) "#0F0F0F" else "#FFFFFF")
                 if (Build.VERSION.SDK_INT >= 30) {

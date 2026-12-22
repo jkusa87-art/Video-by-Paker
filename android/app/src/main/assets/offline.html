@@ -1,17 +1,20 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wideo by Paker</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>All Your Video by Paker</title>
 <style>html,body{margin:0;height:100%;font:15px/1.5 "Segoe UI",system-ui,Roboto,sans-serif;background:#0f1420;color:#e7ecf6;display:flex;align-items:center;justify-content:center;text-align:center}
 @media(prefers-color-scheme:light){html,body{background:#f4f6fb;color:#1a2233}}
 img{width:110px;height:110px}button{margin-top:14px;padding:10px 20px;border:none;border-radius:10px;background:#ff7a1a;color:#fff;font:inherit;font-weight:600;cursor:pointer}</style></head>
-<body><div><img src="icon.png" alt=""><p id="m"></p><button id="b"></button></div>
+<body><div><img src="icon.png" alt=""><p id="m"></p><button id="b"></button><br><button id="d"></button></div>
 <script>
 // Brak internetu: komunikat w 14 językach (wybrany w programie, inaczej systemowy, inaczej angielski)
-var M = { pl: ['Brak połączenia z internetem. Wideo by Paker potrzebuje internetu.', 'Spróbuj ponownie'], en: ['No internet connection. Video by Paker needs the internet.', 'Try again'], de: ['Keine Internetverbindung. Video by Paker braucht das Internet.', 'Erneut versuchen'], fr: ['Pas de connexion Internet. Vidéo by Paker a besoin d’Internet.', 'Réessayer'], es: ['Sin conexión a Internet. Vídeo by Paker necesita Internet.', 'Reintentar'], it: ['Nessuna connessione a Internet. Video by Paker ha bisogno di Internet.', 'Riprova'], pt: ['Sem ligação à Internet. O Vídeo by Paker precisa de Internet.', 'Tentar novamente'], nl: ['Geen internetverbinding. Video by Paker heeft internet nodig.', 'Opnieuw proberen'], cs: ['Žádné připojení k internetu. Video by Paker potřebuje internet.', 'Zkusit znovu'], sk: ['Žiadne pripojenie na internet. Video by Paker potrebuje internet.', 'Skúsiť znova'], uk: ['Немає з’єднання з інтернетом. Відео by Paker потребує інтернету.', 'Спробувати знову'], ru: ['Нет подключения к интернету. Видео by Paker нужен интернет.', 'Повторить'], tr: ['İnternet bağlantısı yok. Video by Paker internet gerektirir.', 'Tekrar dene'], zh: ['没有网络连接。视频 by Paker 需要联网。', '重试'] };
+var M = { pl: ['Brak połączenia z internetem.', 'Spróbuj ponownie'], en: ['No internet connection.', 'Try again'], de: ['Keine Internetverbindung.', 'Erneut versuchen'], fr: ['Pas de connexion Internet.', 'Réessayer'], es: ['Sin conexión a Internet.', 'Reintentar'], it: ['Nessuna connessione a Internet.', 'Riprova'], pt: ['Sem ligação à Internet.', 'Tentar novamente'], nl: ['Geen internetverbinding.', 'Opnieuw proberen'], cs: ['Žádné připojení k internetu.', 'Zkusit znovu'], sk: ['Žiadne pripojenie na internet.', 'Skúsiť znova'], uk: ['Немає з’єднання з інтернетом.', 'Спробувати знову'], ru: ['Нет подключения к интернету.', 'Повторить'], tr: ['İnternet bağlantısı yok.', 'Tekrar dene'], zh: ['没有网络连接。', '重试'] };
 var l = ''; try { l = localStorage.getItem('paker-lang') || ''; } catch (e) {}
 if (!M[l]) l = (new URLSearchParams(location.search).get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
 if (!M[l]) l = 'en';
 document.getElementById('m').textContent = M[l][0];
 var b = document.getElementById('b'); b.textContent = M[l][1];
 b.onclick = function () { if (window.paker && window.paker.retry) window.paker.retry(); else if (window.PakerAndroid && window.PakerAndroid.retry) window.PakerAndroid.retry(); else location.href = 'https://pakersoft.com/wideo/'; };
+// filmy z urządzenia działają bez internetu; adres przechwytuje program
+var D = {"pl": "Filmy z urządzenia", "en": "Videos on this device", "de": "Videos auf diesem Gerät", "fr": "Vidéos de l’appareil", "es": "Vídeos del dispositivo", "it": "Video sul dispositivo", "pt": "Vídeos do dispositivo", "nl": "Video’s op dit apparaat", "cs": "Videa v zařízení", "sk": "Videá v zariadení", "uk": "Відео на пристрої", "ru": "Видео на устройстве", "tr": "Cihazdaki videolar", "zh": "设备中的视频"};
+var d = document.getElementById('d'); d.textContent = D[l]; d.onclick = function () { location.href = 'paker-local://open'; };
 window.addEventListener('online', function () { b.click(); });
 </script></body></html>

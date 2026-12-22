@@ -6,6 +6,29 @@ using LibVLCSharp.WinForms;
 
 namespace PakerPlayer;
 
+/// <summary>Nazwa programu w języku systemu (brak języka = angielski).</summary>
+internal static class AppName
+{
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        ["pl"] = "Całe Twoje Wideo by Paker",
+        ["en"] = "All Your Video by Paker",
+        ["de"] = "Alle Ihre Videos by Paker",
+        ["fr"] = "Toutes vos vidéos by Paker",
+        ["es"] = "Todos tus vídeos by Paker",
+        ["it"] = "Tutti i tuoi video by Paker",
+        ["pt"] = "Todos os seus vídeos by Paker",
+        ["nl"] = "Al uw video’s by Paker",
+        ["cs"] = "Všechna vaše videa by Paker",
+        ["sk"] = "Všetky vaše videá by Paker",
+        ["uk"] = "Усі ваші відео by Paker",
+        ["ru"] = "Все ваши видео by Paker",
+        ["tr"] = "Tüm Videolarınız by Paker",
+        ["zh"] = "您的全部视频 by Paker",
+    };
+    public static string Title => Names.GetValueOrDefault(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, Names["en"]);
+}
+
 internal static class Program
 {
     [STAThread]
@@ -32,7 +55,7 @@ internal static class Program
             return lifecycle ? lifecycleExit : 0;
         } catch (Exception ex) {
             if (args.FirstOrDefault() is "--smoke-test" or "--smoke-dvd" or "--smoke-lifecycle") return 2;
-            MessageBox.Show(ex.Message, "Video by Paker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(ex.Message, AppName.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -74,8 +97,7 @@ internal static class Program
                         if (!string.Equals(target, oldTarget, StringComparison.OrdinalIgnoreCase) &&
                             !string.Equals(target, newTarget, StringComparison.OrdinalIgnoreCase)) continue;
                         bool manager = description == "Paker Manager shortcut: video";
-                        bool installer = string.Equals(Path.GetFileName(file), "Video by Paker.lnk", StringComparison.OrdinalIgnoreCase)
-                            && description == "Video by Paker";
+                        bool installer = description is "Video by Paker" or "All Your Video by Paker"; // dawna i obecna nazwa
                         if (manager || installer) File.Delete(file);
                     } catch { errors++; }
                     finally { if (shortcut != null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut); }
@@ -134,7 +156,7 @@ internal sealed class PlayerWindow : Form
     {
         this.lib = lib;
         player = new MediaPlayer(lib);
-        Text = "Video by Paker"; Width = 1140; Height = 750; MinimumSize = new Size(700, 450);
+        Text = AppName.Title; Width = 1140; Height = 750; MinimumSize = new Size(700, 450);
         Font = new Font("Segoe UI", 10); KeyPreview = true;
         try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         view.MediaPlayer = player;

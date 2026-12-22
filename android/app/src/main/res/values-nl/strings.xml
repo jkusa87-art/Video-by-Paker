@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Video by Paker</string>
+    <string name="app_name">Al uw video’s by Paker</string>
     <string name="no_app">Geen app kan dit adres openen</string>
+    <string name="local_title">Video’s op dit apparaat</string>
+    <string name="local_search">Zoeken op naam</string>
+    <string name="local_open">Bestand openen</string>
+    <string name="local_perm">Geef toegang tot video’s om de lijst te zien. Het programma verstuurt ze nergens naartoe.</string>
+    <string name="local_allow">Toestaan</string>
+    <string name="local_more">Meer kiezen</string>
+    <string name="local_empty">Geen video’s gevonden.</string>
+    <string name="local_error">Dit bestand kan niet worden afgespeeld.</string>
+    <string name="local_back">Terug</string>
 </resources>

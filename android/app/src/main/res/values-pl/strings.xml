@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wideo by Paker</string>
+    <string name="app_name">Całe Twoje Wideo by Paker</string>
     <string name="no_app">Brak aplikacji, która otworzy ten adres</string>
+    <string name="local_title">Filmy z urządzenia</string>
+    <string name="local_search">Szukaj po nazwie</string>
+    <string name="local_open">Otwórz plik</string>
+    <string name="local_perm">Zezwól na dostęp do filmów, aby zobaczyć ich listę. Program nigdzie ich nie wysyła.</string>
+    <string name="local_allow">Zezwól</string>
+    <string name="local_more">Wybierz więcej</string>
+    <string name="local_empty">Nie znaleziono filmów.</string>
+    <string name="local_error">Nie można odtworzyć tego pliku.</string>
+    <string name="local_back">Wróć</string>
 </resources>

@@ -1,7 +1,7 @@
 {
   "name": "video-by-paker",
-  "version": "2.0.5",
-  "description": "Video by Paker — multimedia offline (Windows) i YouTube",
+  "version": "2.1.0",
+  "description": "All Your Video by Paker — YouTube, serwisy wideo i własne pliki",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",
@@ -29,7 +29,7 @@
     ],
     "protocols": [
       {
-        "name": "Wideo by Paker",
+        "name": "All Your Video by Paker",
         "schemes": [
           "paker-video"
         ]

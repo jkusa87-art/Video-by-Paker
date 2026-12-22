@@ -1,4 +1,4 @@
-# Video by Paker
+# All Your Video by Paker
 
 **YouTube in a Paker window** – for Windows, Android, Linux and the web: https://jkusa87-art.github.io/wideo/
 

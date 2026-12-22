@@ -1,4 +1,4 @@
-// Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
+// Całe Twoje Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
 const electron = require('electron');
@@ -19,7 +19,7 @@ const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
 const trusted = e => !shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
 const retryTrusted = e => trusted(e) || (!shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
 
-const TITLES = { pl: 'Wideo by Paker', en: 'Video by Paker', de: 'Video by Paker', fr: 'Vidéo by Paker', es: 'Vídeo by Paker', it: 'Video by Paker', pt: 'Vídeo by Paker', nl: 'Video by Paker', cs: 'Video by Paker', sk: 'Video by Paker', uk: 'Відео by Paker', ru: 'Видео by Paker', tr: 'Video by Paker', zh: '视频 by Paker' };
+const TITLES = { pl: 'Całe Twoje Wideo by Paker', en: 'All Your Video by Paker', de: 'Alle Ihre Videos by Paker', fr: 'Toutes vos vidéos by Paker', es: 'Todos tus vídeos by Paker', it: 'Tutti i tuoi video by Paker', pt: 'Todos os seus vídeos by Paker', nl: 'Al uw video’s by Paker', cs: 'Všechna vaše videa by Paker', sk: 'Všetky vaše videá by Paker', uk: 'Усі ваші відео by Paker', ru: 'Все ваши видео by Paker', tr: 'Tüm Videolarınız by Paker', zh: '您的全部视频 by Paker' };
 const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
 function external(value) {
   const u = S.httpsUrl(value); if (!u) return false;

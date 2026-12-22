@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">视频 by Paker</string>
+    <string name="app_name">您的全部视频 by Paker</string>
     <string name="no_app">没有可以打开此地址的应用</string>
+    <string name="local_title">设备中的视频</string>
+    <string name="local_search">按名称搜索</string>
+    <string name="local_open">打开文件</string>
+    <string name="local_perm">请允许访问视频以显示列表。程序不会将视频发送到任何地方。</string>
+    <string name="local_allow">允许</string>
+    <string name="local_more">选择更多</string>
+    <string name="local_empty">未找到视频。</string>
+    <string name="local_error">无法播放此文件。</string>
+    <string name="local_back">返回</string>
 </resources>

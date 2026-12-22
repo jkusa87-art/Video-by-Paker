@@ -1,10 +1,8 @@
-## Wideo by Paker 2.0.5
-Nowy wygląd na telefonie i komputerze, układem zbliżony do YouTube:
-- Telefon: duże miniatury na całą szerokość, przewijana lista, awatary kanałów, menu ⋮ przy filmie i zakładki na dole (Główna, Serwisy, Subskrypcje, Do obejrzenia, Ty).
-- Telefon bokiem: film na cały ekran, bez pasków systemowych, z przyciskami obok obrazu.
-- Komputer: zwijane menu z boku, przewijana siatka filmów i „Więcej filmów” obok odtwarzacza.
-- Pod filmem: kanał z liczbą subskrybentów i komentarze (do czytania).
-- Udostępnianie filmu do innych aplikacji na Androidzie.
-- Wstecz wraca w to samo miejsce listy.
+## Całe Twoje Wideo by Paker 2.1.0
 
-Wygląd zmienia się także w starszych wersjach, bo interfejs jest wczytywany ze strony. Pełny ekran bokiem i udostępnianie na Androidzie wymagają wersji 2.0.5.
+- Nowa nazwa: **Całe Twoje Wideo** (wcześniej Wideo by Paker), po angielsku **All Your Video**. Nazwa jest przetłumaczona na 14 języków. Ustawienia, listy i logowania zostają.
+- **Android: filmy z pamięci telefonu.** Zakładka „Ty” albo „Serwisy” → „Filmy z urządzenia”: lista z miniaturami, wyszukiwanie po nazwie, zapamiętane miejsce w filmie, napisy zapisane w pliku i mały obraz po wyjściu z programu. Działa bez internetu.
+- Android: filmy z innych programów (np. menedżera plików) można otworzyć przez „Otwórz za pomocą”.
+- Windows: po aktualizacji stary skrót jest zastępowany nowym.
+
+New name: **All Your Video by Paker** (formerly Video by Paker), translated into 14 languages; your settings, lists and sign-ins stay. Android can now play videos stored on the phone, also offline. Windows replaces the old shortcut with the new one.

@@ -272,7 +272,7 @@ jobs:
               GetClassName(hwnd, cls, cls.Capacity);
               GetWindowText(hwnd, title, title.Capacity);
               return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) &&
-                (title.ToString() == "Video by Paker" || title.ToString() == "Wideo by Paker");
+                (title.ToString() == "All Your Video by Paker" || title.ToString() == "Całe Twoje Wideo by Paker");
             }
             [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr param);
             public static string DescribeWindows(uint pid) {
@@ -425,7 +425,8 @@ jobs:
           $common = [Environment]::GetFolderPath('CommonDesktopDirectory')
           $owned = Join-Path $desktop 'Wideo by Paker CI owned.lnk'
           $unrelated = Join-Path $desktop 'Wideo by Paker CI unrelated.lnk'
-          $public = Join-Path $common 'Video by Paker.lnk'
+          $public = Join-Path $common 'All Your Video by Paker.lnk'
+          if (Test-Path (Join-Path $common 'Video by Paker.lnk')) { throw "Old-name shortcut left after update" }
           $wsh = New-Object -ComObject WScript.Shell
           $link = $wsh.CreateShortcut($owned)
           $link.TargetPath = $registered
@@ -593,5 +594,5 @@ jobs:
           if [[ -z "$existing" ]]; then existing=$(git ls-remote origin "refs/tags/$tag" | cut -f1); fi
           [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
           (cd dist && sha256sum Video-Windows.exe Video-Setup-"$VERSION".exe Video-Android.apk Video-Linux.AppImage > SHA256SUMS.txt)
-          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Video by Paker $tag" --notes-file RELEASE.md dist/*
+          gh release create "$tag" --target "$GITHUB_SHA" --draft --title "All Your Video by Paker $tag" --notes-file RELEASE.md dist/*
           gh release edit "$tag" --draft=false --latest
