@@ -7,7 +7,7 @@
 - po zalogowaniu na konto Google (tylko odczyt): subskrypcje z najnowszymi filmami, własne playlisty i polubione filmy,
 - „Do obejrzenia” i historia zapisane tylko na urządzeniu,
 - wklejony link do filmu, playlisty albo kanału otwiera się od razu,
-- 14 języków, motyw jak w systemie / jasny / ciemny, okno bez przewijania (listy dzielone na strony).
+- 14 języków, motyw jak w systemie / jasny / ciemny, układ na telefon i komputer z przewijaną listą; na telewizorze listy są dzielone na strony.
 
 ## Jak to działa
 

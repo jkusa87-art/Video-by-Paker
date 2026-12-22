@@ -73,15 +73,15 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#0F1420")
-        window.navigationBarColor = Color.parseColor("#0F1420")
+        window.statusBarColor = Color.parseColor("#0F0F0F")
+        window.navigationBarColor = Color.parseColor("#0F0F0F")
 
         root = FrameLayout(this)
         setContentView(root)
         try {
         web = WebView(this)
         webAvailable = true
-        web.setBackgroundColor(Color.parseColor("#0F1420"))
+        web.setBackgroundColor(Color.parseColor("#0F0F0F"))
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -412,6 +412,9 @@ class MainActivity : Activity() {
                     "postForm" -> bridge.postForm(args.getString(0), args.getString(1), args.getString(2))
                     "copyText" -> bridge.copyText(args.getString(0))
                     "retry" -> bridge.retry()
+                    "immersive" -> bridge.immersive(args.getBoolean(0))
+                    "setTheme" -> bridge.setTheme(args.getBoolean(0))
+                    "share" -> bridge.share(args.getString(0), args.optString(1))
                 }
             } catch (_: Exception) { /* invalid message */ }
         }
@@ -420,7 +423,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','setLang','postForm','copyText','retry','immersive','setTheme','share']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -494,6 +497,38 @@ class MainActivity : Activity() {
             runOnUiThread {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Wideo by Paker", text))
+            }
+        }
+
+        /** Telefon bokiem w czasie filmu: bez pasków systemowych. Pełny ekran odtwarzacza steruje nimi sam. */
+        fun immersive(on: Boolean) {
+            runOnUiThread { if (webAvailable && full == null && !this@MainActivity.isTv()) hideBars(on) }
+        }
+
+        /** Paski systemowe w kolorze programu (jasny albo ciemny motyw). */
+        @Suppress("DEPRECATION")
+        fun setTheme(dark: Boolean) {
+            runOnUiThread {
+                val color = Color.parseColor(if (dark) "#0F0F0F" else "#FFFFFF")
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+                    window.statusBarColor = color
+                    window.navigationBarColor = color
+                } else if (dark) {
+                    window.statusBarColor = color
+                    window.navigationBarColor = color
+                }
+                if (webAvailable) web.setBackgroundColor(color)
+            }
+        }
+
+        /** Systemowe „Udostępnij” – tylko link do filmu. */
+        fun share(url: String, title: String) {
+            if (!Regex("https://youtu\\.be/[A-Za-z0-9_-]{11}").matches(url)) return
+            runOnUiThread {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, title.take(200))
+                try { startActivity(Intent.createChooser(send, null)) } catch (e: Exception) { /* brak aplikacji */ }
             }
         }
 
