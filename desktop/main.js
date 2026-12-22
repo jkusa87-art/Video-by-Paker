@@ -12,6 +12,8 @@ const { pathToFileURL } = require('url');
 const BASE = S.BASE;
 const SCHEME = 'paker-video';
 const OFFLINE = pathToFileURL(path.join(__dirname, 'offline.html')).href;
+// Na laptopach z ekranem dotykowym YouTube pokazywał odtwarzacz dla telefonów (bez suwaka głośności, z listą zamiast ikon).
+if (process.platform === 'win32') app.commandLine.appendSwitch('touch-events', 'disabled');
 let win = null, attempt = null, pending = null, shuttingDown = false;
 function startupNote(message) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'startup.log'), String(message) + '\n'); } catch { /* diagnostic only */ } }
 process.on('uncaughtExceptionMonitor', err => startupNote('uncaught: ' + String(err?.stack || err?.name || 'Error').replace(/https?:\/\/[^\s)]+/g, '[url]').slice(0, 4000)));
@@ -125,7 +127,7 @@ async function startAdBlock() {
       });
       if (!response.ok) throw new Error('Filter list HTTP ' + response.status);
       const body = await response.text();
-      if (body.length < 1000 || body.length > 20000000 || /^\\s*</.test(body)) throw new Error('Invalid filter list');
+      if (body.length < 1000 || body.length > 20000000 || /^\s*</.test(body)) throw new Error('Invalid filter list');
       return new Response(body);
     }
     async function fetchList(url) {
@@ -182,6 +184,7 @@ function openSite(url, id) {
     if (input.type === 'keyDown' && input.alt && input.key === 'ArrowLeft' && w.webContents.navigationHistory.canGoBack()) { w.webContents.navigationHistory.goBack(); e.preventDefault(); }
   });
   w.on('closed', () => siteWins.delete(id));
+  w.webContents.on('will-prevent-unload', e => e.preventDefault()); // strona grająca film nie może zatrzymać zamykania okna
   siteWins.set(id, w);
   filterSite(w.webContents.session);
   w.loadURL(url).catch(() => {});
@@ -315,8 +318,16 @@ else {
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
   ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
-  ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\\.)?youtube(-nocookie)?\\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
+  ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\.)?youtube(-nocookie)?\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });
+  // Logowanie kodem Google (urządzenie) i odświeżanie sesji; strona sama nie może wysłać tych próśb przez CORS.
+  ipcMain.handle('post-form', async (e, url, body) => {
+    if (!trusted(e) || !S.googleForm(url, body)) return { status: 0, text: '' };
+    try {
+      const r = await session.defaultSession.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000), bypassCustomProtocolHandlers: true });
+      return { status: r.status, text: (await r.text()).slice(0, 20000) };
+    } catch { return { status: 0, text: '' }; }
+  });
   ipcMain.handle('retry', e => { if (retryTrusted(e)) win.emit('paker-retry-online'); });
   ipcMain.handle('open-online-external', e => { if (retryTrusted(e)) return external(BASE); return false; });
   app.whenReady().then(async () => {

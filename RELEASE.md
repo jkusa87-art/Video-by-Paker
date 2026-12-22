@@ -1,3 +1,15 @@
+## Całe Twoje Wideo by Paker 2.1.3
+
+- **Logowanie raz, a nie co godzinę.** Program pokazuje kod i otwiera stronę Google, na której wystarczy go potwierdzić. Potem sesja odnawia się sama.
+- Udostępnianie: małe okienko z ikonami (kopiuj link, WhatsApp, Messenger, Facebook, X, Telegram, Reddit, Gmail). Zamyka je X, Esc i kliknięcie obok.
+- Pod filmem są małe, równe przyciski z podpowiedziami, a opis ma strzałkę „Rozwiń opis”.
+- Ustawienia mają dwie zakładki: „Ustawienia” i „Ustawienia programu”.
+- Naprawione automatyczne pomijanie reklam: przycisk „Pomiń” nie był rozpoznawany.
+- Laptopy z ekranem dotykowym: YouTube dostaje sygnał, że to komputer, więc powinien pokazywać zwykły odtwarzacz zamiast telefonicznego.
+- Okna serwisów zamykają się krzyżykiem także podczas odtwarzania.
+
+Sign in once instead of every hour. Share window with icons. Compact buttons under the video and an arrow to expand the description. Two tabs in settings. Automatic ad skipping fixed. Service windows close with X while playing.
+
 ## Całe Twoje Wideo by Paker 2.1.2
 
 - Komputer: działa pełny ekran, także z ikony w odtwarzaczu YouTube, przyciskiem „Pełny ekran” i klawiszem F.

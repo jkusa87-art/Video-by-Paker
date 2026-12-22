@@ -46,4 +46,6 @@ function authCallback(value, attempt, now = Date.now()) {
 }
 // Uprawnienia strony w głównym oknie: kopiowanie linku i pełny ekran odtwarzacza. Reszta (kamera, mikrofon, położenie…) zostaje zablokowana.
 const mainPermission = permission => permission === 'clipboard-sanitized-write' || permission === 'fullscreen';
-module.exports = { mainPermission, needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };
+// Dwa adresy logowania Google, nic więcej.
+const googleForm = (url, body) => ['https://oauth2.googleapis.com/device/code', 'https://oauth2.googleapis.com/token'].includes(url) && typeof body === 'string' && body.length < 8192;
+module.exports = { googleForm, mainPermission, needsDrm, BASE, AUTH_REDIRECT, ORIGIN, TTL, SITE_HOSTS, httpsUrl, mainPage, siteAllowed, authStart, authCallback };

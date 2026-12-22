@@ -12,6 +12,7 @@ if (process.isMainFrame) {
       ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}),
       getAdblock: () => ipcRenderer.invoke('get-adblock'),
       setAdblock: on => ipcRenderer.invoke('set-adblock', !!on),
+      postForm: (url, body) => ipcRenderer.invoke('post-form', String(url), String(body)),
       retry: () => ipcRenderer.invoke('retry'),
       onAuth: cb => { if (typeof cb !== 'function') return; callback = cb; if (pending) { const q = pending; pending = null; callback(q); } },
     });

@@ -5,7 +5,7 @@ ManifestDPIAware true
 !define EXE "Video by Paker.exe"
 !define PLAYER "player\PakerPlayer.exe"
 !ifndef VERSION
-  !define VERSION "2.1.2"
+  !define VERSION "2.1.3"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "dist\win-unpacked"
