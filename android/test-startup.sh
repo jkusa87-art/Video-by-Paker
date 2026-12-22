@@ -12,9 +12,17 @@ fi
 local_videos() {
   command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }
   ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=440 -t 20 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -c:a aac /tmp/paker-test.mp4
-  adb push /tmp/paker-test.mp4 /sdcard/Movies/paker-test.mp4 >/dev/null
-  adb shell content call --uri content://media --method scan_file --arg /sdcard/Movies/paker-test.mp4 >/dev/null || true
   adb root >/dev/null; sleep 3; adb wait-for-device # LocalActivity nie jest dostępna z zewnątrz
+  adb shell mkdir -p /sdcard/Movies
+  adb push /tmp/paker-test.mp4 /sdcard/Movies/paker-test.mp4 >/dev/null
+  for n in 1 2 3 4 5; do
+    adb shell content call --uri content://media/ --method scan_volume --arg external_primary || true
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/paker-test.mp4 >/dev/null || true
+    sleep 3
+    adb shell content query --uri content://media/external/video/media --projection _id:_display_name:duration > /tmp/media.txt; cat /tmp/media.txt
+    grep -q paker-test /tmp/media.txt && break
+  done
+  grep -q paker-test /tmp/media.txt || { echo 'Test video not indexed by the emulator'; exit 1; }
   adb logcat -c
   dump() { adb shell uiautomator dump /sdcard/l.xml >/dev/null 2>&1 || true; adb pull /sdcard/l.xml /tmp/l.xml >/dev/null 2>&1 || true; }
   adb shell am start -W -n "$pkg/.LocalActivity" >/dev/null; sleep 3; dump
@@ -29,7 +37,7 @@ m = re.search(r'text="paker-test[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\
 a = [int(x) for x in m.groups()]
 print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
 PY
-  ) || { cat /tmp/l.xml; echo 'Video list is empty'; exit 1; }
+  ) || { cat /tmp/l.xml; adb logcat -d -s PakerVideo:V; echo 'Video list is empty'; exit 1; }
   adb shell input tap $spot
   for n in $(seq 1 15); do sleep 2; adb logcat -d -s PakerVideo:V > /tmp/l.log; grep -q 'Local video playing' /tmp/l.log && break; done
   cat /tmp/l.log
