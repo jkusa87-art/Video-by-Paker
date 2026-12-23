@@ -1,3 +1,10 @@
+## Całe Twoje Wideo by Paker 2.1.5
+
+- **Napisy są domyślnie wyłączone.** Włącza je przycisk CC w odtwarzaczu, a na stałe ustawienie napisów w programie.
+- **Komputer: kliknięcie obok filmu od razu chowa pasek postępu.** Wraca, gdy ruszysz myszą nad filmem.
+
+**Subtitles are off by default.** Turn them on with the CC button in the player, or permanently in the settings. **Computer: a click beside the video hides the progress bar at once**; it comes back when you move the mouse over the video.
+
 ## Całe Twoje Wideo by Paker 2.1.4
 
 - **Filmy zablokowane przez autora otwierają się w programie.** Gdy autor nie pozwala na odtwarzanie poza YouTube, na komputerze w miejscu odtwarzacza pojawia się zwykła strona YouTube z tym filmem, a na Androidzie otwiera ją przycisk „Odtwórz w programie”. Nie trzeba przechodzić do przeglądarki. Na tej stronie nie działa blokada reklam.
