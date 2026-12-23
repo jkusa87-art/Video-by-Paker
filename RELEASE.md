@@ -1,3 +1,9 @@
+## Całe Twoje Wideo by Paker 2.1.6
+
+**Komputer: nowe menu ustawień odtwarzacza (jakość, prędkość, napisy).** Jest małe, otwiera się przy kole zębatym i nie zasłania filmu. Zamyka je X, Esc albo kliknięcie obok, także poza filmem.
+
+**Computer: a new player settings menu (quality, speed, subtitles).** It is small, opens next to the gear and does not cover the video. Close it with X, Esc or a click anywhere beside it.
+
 ## Całe Twoje Wideo by Paker 2.1.5
 
 - **Napisy są domyślnie wyłączone.** Włącza je przycisk CC w odtwarzaczu, a na stałe ustawienie napisów w programie.
