@@ -11,4 +11,11 @@
     <string name="local_empty">Nenhum vídeo encontrado.</string>
     <string name="local_error">Não é possível reproduzir este ficheiro.</string>
     <string name="local_back">Voltar</string>
+    <string name="site_close">Fechar</string>
+    <string name="site_app">Abrir a aplicação</string>
+    <string name="site_only_app">%1$s só funciona na sua própria aplicação</string>
+    <string name="site_only_open">%1$s não permite ver dentro de outros programas. Abra-o com um toque.</string>
+    <string name="site_only_get">%1$s não permite ver dentro de outros programas. Instale a aplicação oficial e ela abrirá a partir daqui.</string>
+    <string name="site_open">Abrir %1$s</string>
+    <string name="site_get">Obter no Google Play</string>
 </resources>

@@ -1,3 +1,13 @@
+## Całe Twoje Wideo by Paker 2.1.7
+
+- **Android: przyciski „Wróć” i „Zamknij” w oknach serwisów** (Vimeo, Disney+, Twitch, CDA i inne). Znikają po chwili, a wracają po dotknięciu ekranu. Wyjdziesz także na ekranie bez systemowego przycisku wstecz, np. w samochodzie.
+- **Okna o plikach cookie znikają same.** Program odrzuca zbędne zgody; w ustawieniach możesz wybrać „Akceptuj wszystkie” albo „Pytaj za każdym razem”.
+- **Android: Netflix** nie pozwala oglądać w oknach innych programów. Zamiast błędu jest teraz wyjaśnienie i przycisk, który otwiera oficjalną aplikację.
+- **Ekran w samochodzie:** duży film z listą następnych obok, wyraźny przycisk „Wróć” i mniejsze kafelki.
+- **Wszędzie:** w ustawieniach wybierzesz, ile filmów mieści się w rzędzie (od 1 do 8).
+
+**Cookie windows close by themselves** (optional cookies are declined; you can change this in the settings). **Android: “Back” and “Close” buttons in service windows** that fade out and return with a touch, a clear explanation and a button to the official app for Netflix. **Car screens:** a large video with the list beside it, a clear Back button and smaller tiles. **Everywhere:** choose how many videos fit in a row.
+
 ## Całe Twoje Wideo by Paker 2.1.6
 
 **Komputer: nowe menu ustawień odtwarzacza (jakość, prędkość, napisy).** Jest małe, otwiera się przy kole zębatym i nie zasłania filmu. Zamyka je X, Esc albo kliknięcie obok, także poza filmem.

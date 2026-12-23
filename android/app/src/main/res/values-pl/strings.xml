@@ -11,4 +11,11 @@
     <string name="local_empty">Nie znaleziono filmów.</string>
     <string name="local_error">Nie można odtworzyć tego pliku.</string>
     <string name="local_back">Wróć</string>
+    <string name="site_close">Zamknij</string>
+    <string name="site_app">Otwórz aplikację</string>
+    <string name="site_only_app">%1$s działa tylko we własnej aplikacji</string>
+    <string name="site_only_open">%1$s nie pozwala oglądać w oknach innych programów. Otworzysz go jednym dotknięciem.</string>
+    <string name="site_only_get">%1$s nie pozwala oglądać w oknach innych programów. Zainstaluj oficjalną aplikację, a otworzysz ją stąd.</string>
+    <string name="site_open">Otwórz %1$s</string>
+    <string name="site_get">Pobierz z Google Play</string>
 </resources>

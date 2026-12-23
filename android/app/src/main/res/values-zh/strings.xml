@@ -11,4 +11,11 @@
     <string name="local_empty">未找到视频。</string>
     <string name="local_error">无法播放此文件。</string>
     <string name="local_back">返回</string>
+    <string name="site_close">关闭</string>
+    <string name="site_app">打开应用</string>
+    <string name="site_only_app">%1$s 只能在自己的应用中使用</string>
+    <string name="site_only_open">%1$s 不允许在其他程序中观看。轻点即可打开。</string>
+    <string name="site_only_get">%1$s 不允许在其他程序中观看。安装官方应用后即可从此处打开。</string>
+    <string name="site_open">打开 %1$s</string>
+    <string name="site_get">从 Google Play 获取</string>
 </resources>

@@ -156,6 +156,8 @@ function openDrmBrowser(url) {
   if (!exe) { fallback(); return; }
   try { const c = spawn(exe, ['--app=' + url], { detached: true, stdio: 'ignore' }); c.on('error', fallback); c.unref(); } catch { fallback(); }
 }
+// okna o plikach cookie w serwisach: domyślnie odrzucane są zbędne, akceptowanie tylko po wybraniu w ustawieniach
+const consentMode = () => { const m = readSettings().consent; return ['reject', 'accept', 'ask'].includes(m) ? m : 'reject'; };
 function openSite(url, id) {
   if (shuttingDown || !S.siteAllowed(url, id)) return;
   if (S.needsDrm(id) && !vmpSigned()) { openDrmBrowser(S.httpsUrl(url).href); return; }
@@ -186,6 +188,10 @@ function openSite(url, id) {
   w.on('closed', () => siteWins.delete(id));
   w.webContents.on('will-prevent-unload', e => e.preventDefault()); // strona grająca film nie może zatrzymać zamykania okna
   siteWins.set(id, w);
+  w.webContents.on('dom-ready', () => {
+    const mode = consentMode(); if (mode === 'ask' || !S.siteAllowed(w.webContents.getURL(), id)) return;
+    w.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'consent.js'), 'utf8').replace('__MODE__', mode)).catch(() => {});
+  });
   filterSite(w.webContents.session);
   w.loadURL(url).catch(() => {});
 }
@@ -363,6 +369,7 @@ else {
   ipcMain.handle('youtube-hide', e => { if (trusted(e)) hideYouTube(); });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
   ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
+  ipcMain.handle('set-consent', (e, m) => { if (!trusted(e) || !['reject', 'accept', 'ask'].includes(m)) return false; const o = readSettings(); o.consent = m; writeSettings(o); return true; });
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);
   ipcMain.handle('adblock-active', e => { try { const u=new URL(e.senderFrame.url); return adblockEnabled && !!win && e.sender===win.webContents && u.protocol==='https:' && /^(www\.)?youtube(-nocookie)?\.com$/.test(u.hostname) && u.pathname.startsWith('/embed/'); } catch { return false; } });
   ipcMain.handle('set-adblock', (e, on) => { if (!trusted(e) || typeof on !== 'boolean') return; return setAdblockState(on); });

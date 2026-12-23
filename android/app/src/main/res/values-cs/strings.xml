@@ -11,4 +11,11 @@
     <string name="local_empty">Nebyla nalezena žádná videa.</string>
     <string name="local_error">Tento soubor nelze přehrát.</string>
     <string name="local_back">Zpět</string>
+    <string name="site_close">Zavřít</string>
+    <string name="site_app">Otevřít aplikaci</string>
+    <string name="site_only_app">%1$s funguje jen ve vlastní aplikaci</string>
+    <string name="site_only_open">%1$s neumožňuje sledování v jiných programech. Otevřete ho jedním dotykem.</string>
+    <string name="site_only_get">%1$s neumožňuje sledování v jiných programech. Nainstalujte oficiální aplikaci a otevře se odsud.</string>
+    <string name="site_open">Otevřít %1$s</string>
+    <string name="site_get">Stáhnout z Google Play</string>
 </resources>

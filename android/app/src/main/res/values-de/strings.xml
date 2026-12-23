@@ -11,4 +11,11 @@
     <string name="local_empty">Keine Videos gefunden.</string>
     <string name="local_error">Diese Datei kann nicht abgespielt werden.</string>
     <string name="local_back">Zurück</string>
+    <string name="site_close">Schließen</string>
+    <string name="site_app">App öffnen</string>
+    <string name="site_only_app">%1$s funktioniert nur in der eigenen App</string>
+    <string name="site_only_open">%1$s erlaubt keine Wiedergabe in anderen Programmen. Du öffnest es mit einer Berührung.</string>
+    <string name="site_only_get">%1$s erlaubt keine Wiedergabe in anderen Programmen. Installiere die offizielle App, dann öffnet sie sich von hier.</string>
+    <string name="site_open">%1$s öffnen</string>
+    <string name="site_get">Bei Google Play laden</string>
 </resources>

@@ -11,4 +11,11 @@
     <string name="local_empty">No videos found.</string>
     <string name="local_error">This file cannot be played.</string>
     <string name="local_back">Back</string>
+    <string name="site_close">Close</string>
+    <string name="site_app">Open the app</string>
+    <string name="site_only_app">%1$s works only in its own app</string>
+    <string name="site_only_open">%1$s does not allow watching inside other programs. You can open it with one touch.</string>
+    <string name="site_only_get">%1$s does not allow watching inside other programs. Install its official app and it will open from here.</string>
+    <string name="site_open">Open %1$s</string>
+    <string name="site_get">Get it from Google Play</string>
 </resources>

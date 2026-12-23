@@ -11,4 +11,11 @@
     <string name="local_empty">Aucune vidéo trouvée.</string>
     <string name="local_error">Impossible de lire ce fichier.</string>
     <string name="local_back">Retour</string>
+    <string name="site_close">Fermer</string>
+    <string name="site_app">Ouvrir l’application</string>
+    <string name="site_only_app">%1$s ne fonctionne que dans sa propre application</string>
+    <string name="site_only_open">%1$s ne permet pas la lecture dans d’autres programmes. Ouvrez-le d’un seul geste.</string>
+    <string name="site_only_get">%1$s ne permet pas la lecture dans d’autres programmes. Installez l’application officielle, elle s’ouvrira d’ici.</string>
+    <string name="site_open">Ouvrir %1$s</string>
+    <string name="site_get">Télécharger sur Google Play</string>
 </resources>

@@ -11,4 +11,11 @@
     <string name="local_empty">Geen video’s gevonden.</string>
     <string name="local_error">Dit bestand kan niet worden afgespeeld.</string>
     <string name="local_back">Terug</string>
+    <string name="site_close">Sluiten</string>
+    <string name="site_app">App openen</string>
+    <string name="site_only_app">%1$s werkt alleen in de eigen app</string>
+    <string name="site_only_open">%1$s staat kijken in andere programma’s niet toe. Open het met één tik.</string>
+    <string name="site_only_get">%1$s staat kijken in andere programma’s niet toe. Installeer de officiële app, dan opent die vanaf hier.</string>
+    <string name="site_open">%1$s openen</string>
+    <string name="site_get">Downloaden via Google Play</string>
 </resources>

@@ -1,23 +1,94 @@
 package io.github.jkusa87art.video
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 
-/** Okno serwisu (Twitch, Vimeo, Netflix…) z własnym logowaniem. Cały ruch zostaje w tym oknie, bez mostu do programu. */
+/** Okno serwisu (Twitch, Vimeo, Disney+…) z własnym logowaniem. Cały ruch zostaje w tym oknie, bez mostu do programu.
+ *  Na górze jest stały pasek z powrotem, bo na wielu ekranach (np. w samochodzie) nie ma systemowego „wstecz”. */
 class SiteActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
+    private var bar: View? = null
     private var custom: View? = null
+
+    private companion object {
+        val NAMES = mapOf("twitch" to "Twitch", "vimeo" to "Vimeo", "dailymotion" to "Dailymotion", "peertube" to "PeerTube", "archive" to "Archive.org", "tvp" to "TVP VOD",
+            "cda" to "CDA", "player" to "Player.pl", "netflix" to "Netflix", "hbomax" to "HBO Max", "disney" to "Disney+", "prime" to "Prime Video", "youtube" to "YouTube")
+        /** Oficjalne aplikacje: gdy są zainstalowane, na pasku jest skrót do nich. */
+        val APPS = mapOf("netflix" to "com.netflix.mediaclient", "disney" to "com.disney.disneyplus", "hbomax" to "com.wbd.stream", "prime" to "com.amazon.avod.thirdpartyclient",
+            "twitch" to "tv.twitch.android.app", "vimeo" to "com.vimeo.android.videoapp", "dailymotion" to "com.dailymotion.dailymotion")
+        const val ORANGE = 0xFFFF7A1A.toInt()
+    }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Local.localized(base))
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun button(label: String, main: Boolean, action: () -> Unit) = TextView(this).apply {
+        text = label; textSize = 15f; gravity = Gravity.CENTER; setTextColor(if (main) 0xFF1B1206.toInt() else Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD)
+        val shape = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(if (main) ORANGE else 0x29FFFFFF) }
+        val focus = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(if (main) ORANGE else 0x29FFFFFF); setStroke(dp(2), Color.WHITE) }
+        background = android.graphics.drawable.StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_focused), focus); addState(intArrayOf(), shape) }
+        setPadding(dp(16), 0, dp(16), 0); minHeight = dp(40); maxLines = 1; isClickable = true; isFocusable = true; setOnClickListener { action() }
+    }
+    @Suppress("DEPRECATION")
+    private fun back() = onBackPressed()
+    private fun app(id: String): Intent? = APPS[id]?.let { packageManager.getLaunchIntentForPackage(it) }
+    private fun launch(i: Intent) { try { startActivity(i) } catch (_: Exception) { android.widget.Toast.makeText(this, R.string.no_app, android.widget.Toast.LENGTH_LONG).show() } }
+
+    /** Przyciski nad stroną: znikają po chwili, a dotknięcie ekranu (albo klawisz pilota) pokazuje je znowu, także na pełnym ekranie. */
+    private fun topBar(id: String): View = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = GradientDrawable().apply { cornerRadius = dp(27).toFloat(); setColor(0xD9101318.toInt()) }
+        val row = { LinearLayout.LayoutParams(-2, dp(42)) }
+        addView(button("←  " + getString(R.string.local_back), true) { back() }, row().apply { rightMargin = dp(8) })
+        app(id)?.let { i -> addView(button(getString(R.string.site_app), false) { launch(i) }, row().apply { rightMargin = dp(8) }) }
+        addView(button("✕  " + getString(R.string.site_close), false) { finish() }, row())
+    }
+    private var stay = false
+    private val hide = Runnable { bar?.let { v -> if (!stay) v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() } }
+    private fun showBar() {
+        val v = bar ?: return
+        v.removeCallbacks(hide); v.animate().cancel(); v.alpha = 1f; v.visibility = View.VISIBLE; v.bringToFront()
+        if (!stay) v.postDelayed(hide, 4000)
+    }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) showBar(); return super.dispatchTouchEvent(e) }
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean { if (e.action == android.view.KeyEvent.ACTION_DOWN && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar(); return super.dispatchKeyEvent(e) }
+
+    /** Okna o plikach cookie: domyślnie odrzucane są zbędne; „Akceptuj wszystkie” działa tylko po wybraniu w ustawieniach. */
+    private fun consent(view: WebView, id: String) {
+        val mode = Local.prefs(this).getString("consent", "reject")
+        if (mode != "reject" && mode != "accept" || !SecurityPolicy.site(view.url ?: "", id)) return
+        try { view.evaluateJavascript(assets.open("consent.js").use { it.readBytes().toString(Charsets.UTF_8) }.replace("__MODE__", mode), null) } catch (_: Exception) { /* bez pomocy przy zgodach */ }
+    }
+
+    /** Netflix nie wyświetla się w oknach innych programów, więc zamiast jego błędu jest wyjaśnienie i wejście do oficjalnej aplikacji. */
+    private fun onlyApp(id: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(8), dp(24), dp(16))
+        val name = NAMES[id] ?: ""; val i = app(id)
+        addView(TextView(this@SiteActivity).apply { text = getString(R.string.site_only_app, name); textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        addView(TextView(this@SiteActivity).apply { text = getString(if (i != null) R.string.site_only_open else R.string.site_only_get, name); textSize = 16f; setTextColor(0xFFC9CFDB.toInt()); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(18)) }, LinearLayout.LayoutParams(minOf(dp(560), resources.displayMetrics.widthPixels - dp(48)), -2))
+        addView(button(if (i != null) getString(R.string.site_open, name) else getString(R.string.site_get), true) {
+            launch(app(id) ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + APPS[id])))
+        }, LinearLayout.LayoutParams(-2, dp(46)))
+    }
     private var customCb: WebChromeClient.CustomViewCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,9 +97,14 @@ class SiteActivity : Activity() {
         val id = intent.getStringExtra("id") ?: ""
         if (!SecurityPolicy.site(url, id)) { finish(); return }
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0f1420")) }
-        web = WebView(this)
-        root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val top = topBar(id); bar = top
         setContentView(root)
+        window.statusBarColor = Color.parseColor("#0F0F0F")
+        val at = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(8), dp(10), 0) }
+        if (id == "netflix") { stay = true; root.addView(onlyApp(id), FrameLayout.LayoutParams(-1, -1)); root.addView(top, at); return }
+        web = WebView(this)
+        root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        root.addView(top, at); showBar()
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -39,6 +115,7 @@ class SiteActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) = consent(view, id)
             // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -51,18 +128,23 @@ class SiteActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            // filmy z zabezpieczeniem (Disney+, HBO Max…): zgoda tylko na odtwarzanie, i tylko dla stron tego serwisu
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val ok = SecurityPolicy.site(request.origin.toString(), id) && request.resources.contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
+                if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) else request.deny()
+            }
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 if (custom != null) { callback.onCustomViewHidden(); return }
                 custom = view; customCb = callback
                 root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                web.visibility = View.GONE
+                web.visibility = View.GONE; showBar()
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
             override fun onHideCustomView() {
                 custom?.let { root.removeView(it) }
                 custom = null
                 customCb?.onCustomViewHidden(); customCb = null
-                web.visibility = View.VISIBLE
+                web.visibility = View.VISIBLE; showBar()
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             }
         }
@@ -73,14 +155,15 @@ class SiteActivity : Activity() {
     override fun onBackPressed() {
         when {
             custom != null -> (web.webChromeClient as WebChromeClient).onHideCustomView()
-            web.canGoBack() -> web.goBack()
+            ::web.isInitialized && web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
 
     override fun onDestroy() {
         CookieManager.getInstance().flush()
-        web.destroy()
+        bar?.removeCallbacks(hide)
+        if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
 }

@@ -11,4 +11,11 @@
     <string name="local_empty">Video bulunamadı.</string>
     <string name="local_error">Bu dosya oynatılamıyor.</string>
     <string name="local_back">Geri</string>
+    <string name="site_close">Kapat</string>
+    <string name="site_app">Uygulamayı aç</string>
+    <string name="site_only_app">%1$s yalnızca kendi uygulamasında çalışır</string>
+    <string name="site_only_open">%1$s başka programların içinde izlemeye izin vermiyor. Tek dokunuşla açabilirsiniz.</string>
+    <string name="site_only_get">%1$s başka programların içinde izlemeye izin vermiyor. Resmî uygulamasını yükleyin, buradan açılır.</string>
+    <string name="site_open">%1$s aç</string>
+    <string name="site_get">Google Play’den indir</string>
 </resources>

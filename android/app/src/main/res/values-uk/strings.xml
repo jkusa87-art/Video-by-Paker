@@ -11,4 +11,11 @@
     <string name="local_empty">Відео не знайдено.</string>
     <string name="local_error">Неможливо відтворити цей файл.</string>
     <string name="local_back">Назад</string>
+    <string name="site_close">Закрити</string>
+    <string name="site_app">Відкрити застосунок</string>
+    <string name="site_only_app">%1$s працює лише у власному застосунку</string>
+    <string name="site_only_open">%1$s не дозволяє перегляд в інших програмах. Відкрийте його одним дотиком.</string>
+    <string name="site_only_get">%1$s не дозволяє перегляд в інших програмах. Установіть офіційний застосунок, і він відкриється звідси.</string>
+    <string name="site_open">Відкрити %1$s</string>
+    <string name="site_get">Завантажити з Google Play</string>
 </resources>

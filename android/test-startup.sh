@@ -46,6 +46,24 @@ PY
   adb logcat -d -b crash > /tmp/video-crash.log
   if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
   echo 'Device video listed and played'
+  # Okna serwisów: przyciski Wróć i Zamknij są, znikają, wracają po dotknięciu i zamykają okno; Netflix pokazuje wyjaśnienie.
+  site() { adb shell am start -W -n "$pkg/.SiteActivity" --es url "$1" --es id "$2" >/dev/null; }
+  front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'; }
+  shot() { adb exec-out screencap -p > "/tmp/site-$1.png" || true; }
+  mkdir -p /tmp/site-shots; adb shell am start -W -n "$activity" >/dev/null; adb shell wm size 1280x600; sleep 2
+  site https://vimeo.com/ vimeo; sleep 1; dump; shot vimeo
+  grep -Eq 'text="[^"]*(Close|Zamknij)"' /tmp/l.xml || { cat /tmp/l.xml; echo 'Service window has no Close button'; exit 1; }
+  sleep 7; adb exec-out screencap -p > /tmp/site-hidden.png; dump
+  if grep -Eq 'text="[^"]*(Close|Zamknij)"' /tmp/l.xml; then echo 'Buttons did not hide'; exit 1; fi
+  adb shell input tap 900 420; sleep 1; dump; shot back
+  spot=$(python3 -I -c 'import re;m=re.search(r"text=\"[^\"]*(?:Close|Zamknij)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",open("/tmp/l.xml",encoding="utf-8").read());a=[int(x) for x in m.groups()];print((a[0]+a[2])//2,(a[1]+a[3])//2)') || { cat /tmp/l.xml; echo 'Buttons did not return'; exit 1; }
+  adb shell input tap 900 420; adb shell input tap $spot; sleep 2; front; if front | grep -q SiteActivity; then echo 'Close did not close the service window'; exit 1; fi
+  site https://www.netflix.com/ netflix; sleep 2; dump; shot netflix
+  grep -Eq 'Google Play' /tmp/l.xml || { cat /tmp/l.xml; echo 'Netflix explanation missing'; exit 1; }
+  adb shell wm size reset
+  adb logcat -d -b crash > /tmp/video-crash.log
+  if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
+  echo 'Service windows can be closed'
 }
 adb logcat -c
 adb shell am force-stop "$pkg"

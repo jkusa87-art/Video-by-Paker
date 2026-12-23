@@ -420,6 +420,7 @@ class MainActivity : Activity() {
                     "retry" -> bridge.retry()
                     "immersive" -> bridge.immersive(args.getBoolean(0))
                     "setTheme" -> bridge.setTheme(args.getBoolean(0))
+                    "setConsent" -> bridge.setConsent(args.getString(0))
                     "openLocal" -> runOnUiThread { openLocal() }
                     "share" -> bridge.share(args.getString(0), args.optString(1))
                 }
@@ -430,7 +431,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','share','openLocal']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -514,6 +515,9 @@ class MainActivity : Activity() {
         }
 
         /** Telefon bokiem w czasie filmu: bez pasków systemowych. Pełny ekran odtwarzacza steruje nimi sam. */
+        /** Okna o plikach cookie w serwisach: reject, accept albo ask. */
+        fun setConsent(mode: String) { if (mode in listOf("reject", "accept", "ask")) Local.prefs(this@MainActivity).edit().putString("consent", mode).apply() }
+
         fun immersive(on: Boolean) {
             runOnUiThread { if (webAvailable && full == null && !this@MainActivity.isTv()) hideBars(on) }
         }

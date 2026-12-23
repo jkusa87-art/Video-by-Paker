@@ -12,6 +12,7 @@ if (process.isMainFrame) {
       hideYouTube: () => ipcRenderer.invoke('youtube-hide'),
       openSite: (url,id) => ipcRenderer.invoke('open-site', String(url),String(id)),
       ...(process.platform === 'win32' ? { openLocal: () => ipcRenderer.invoke('open-local') } : {}),
+      setConsent: m => ipcRenderer.invoke('set-consent', String(m)),
       getAdblock: () => ipcRenderer.invoke('get-adblock'),
       setAdblock: on => ipcRenderer.invoke('set-adblock', !!on),
       postForm: (url, body) => ipcRenderer.invoke('post-form', String(url), String(body)),
