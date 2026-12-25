@@ -63,14 +63,28 @@ class SiteActivity : Activity() {
         addView(button("✕  " + getString(R.string.site_close), false) { finish() }, row())
     }
     private var stay = false
-    private val hide = Runnable { bar?.let { v -> if (!stay) v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() } }
+    private val hide = Runnable { bar?.let { v -> if (v.hasFocus()) showBar() else if (!stay) v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() } }
     private fun showBar() {
         val v = bar ?: return
         v.removeCallbacks(hide); v.animate().cancel(); v.alpha = 1f; v.visibility = View.VISIBLE; v.bringToFront()
         if (!stay) v.postDelayed(hide, 4000)
     }
     override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) showBar(); return super.dispatchTouchEvent(e) }
-    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean { if (e.action == android.view.KeyEvent.ACTION_DOWN && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar(); return super.dispatchKeyEvent(e) }
+    /** Pilot: strzałki chodzą po przyciskach strony, a z jej górnego brzegu przechodzą na pasek z powrotem. */
+    private fun pilot(view: WebView) { try { view.evaluateJavascript("window.PakerPilotSite=1;" + assets.open("paker-pilot.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* bez pilota */ } }
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
+        val down = e.action == android.view.KeyEvent.ACTION_DOWN
+        if (down && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar()
+        if (down && custom == null && ::web.isInitialized) {
+            if (e.keyCode == android.view.KeyEvent.KEYCODE_MENU) { (bar as? ViewGroup)?.getChildAt(0)?.requestFocus(); return true }
+            if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && bar?.hasFocus() == true) { web.requestFocus(); return true }
+            if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && web.hasFocus()) {
+                web.evaluateJavascript("window.PakerPilot?PakerPilot.move('ArrowUp'):null") { r -> if (r == "false") (bar as? ViewGroup)?.getChildAt(0)?.requestFocus() else if (r != "true") web.dispatchKeyEvent(e) }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
 
     /** Okna o plikach cookie: domyślnie odrzucane są zbędne; „Akceptuj wszystkie” działa tylko po wybraniu w ustawieniach. */
     private fun consent(view: WebView, id: String) {
@@ -115,7 +129,7 @@ class SiteActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) = consent(view, id)
+            override fun onPageFinished(view: WebView, url: String) { consent(view, id); pilot(view) }
             // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
