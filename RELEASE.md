@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.9
+## Całe Twoje Wideo by Paker 2.1.10
 
-Serwisy na telewizorze: strzałki pilota chodzą po stronie serwisu, a z jej górnego brzegu przechodzą na pasek z powrotem. Na pełnym ekranie strzałki w bok przewijają film, a OK go zatrzymuje.
+Telewizor: nowy, prosty ekran z menu ikon, dużymi miniaturami, szukaniem z klawiatury liter i filmem na całym ekranie; działa też na starszych telewizorach.
 
-Services on TV: the remote's arrows move around the service page and, from its top edge, to the bar with Back. In full screen, left and right skip through the video and OK pauses it.
+TV: a new, simple screen with an icon menu, large thumbnails, search with an on-screen letter keyboard and full-screen video; it also works on older TVs.

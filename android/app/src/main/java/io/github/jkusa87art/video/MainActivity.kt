@@ -173,7 +173,7 @@ class MainActivity : Activity() {
             bridgeEnabled = false
         }
         // Process recreation cannot prove a live sign-in attempt; start fresh.
-        web.loadUrl(BASE)
+        web.loadUrl(home())
         root.postDelayed({
             if (!isDestroyed && webAvailable && !loaded && web.url != offlineUrl) {
                 web.stopLoading()
@@ -268,6 +268,9 @@ class MainActivity : Activity() {
             enterPictureInPictureMode(params)
         } catch (e: Exception) { inPip = false }
     }
+
+    /** Telewizor dostaje własny, prosty ekran. */
+    private fun home() = if (isTv()) "$BASE?tv=1" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -395,8 +398,7 @@ class MainActivity : Activity() {
 
     private fun installBridge() {
         // Older system WebViews fall back to the ordinary web version instead of exposing an unsafe legacy bridge.
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
-            !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         val bridge = Bridge()
         val rules = setOf(SecurityPolicy.ORIGIN)
         WebViewCompat.addWebMessageListener(web, "PakerNative", rules) { _, message, origin, mainFrame, _ ->
@@ -426,6 +428,9 @@ class MainActivity : Activity() {
                 }
             } catch (_: Exception) { /* invalid message */ }
         }
+        bridgeEnabled = true
+        // starsze WebView (częste na telewizorach) nie mają skryptu startowego: wtedy most składa sama strona z PakerNative
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         val script = """
             (() => {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
@@ -436,7 +441,6 @@ class MainActivity : Activity() {
             })();
         """.trimIndent()
         WebViewCompat.addDocumentStartJavaScript(web, script, rules)
-        bridgeEnabled = true
     }
 
     /** Most JS → Android (window.PakerAndroid). */
@@ -551,7 +555,7 @@ class MainActivity : Activity() {
         }
 
         fun retry() {
-            runOnUiThread { web.loadUrl(BASE) }
+            runOnUiThread { web.loadUrl(home()) }
         }
     }
 }
