@@ -251,6 +251,8 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             webAvailable && full != null -> web.webChromeClient?.onHideCustomView()
+            // telewizor: o tym, dokąd wrócić, decyduje strona (historia WebView potrafi pominąć ekrany i zamknąć program)
+            webAvailable && isTv() && SecurityPolicy.main(web.url) -> web.evaluateJavascript("window.tvBack?window.tvBack():''") { r -> if (r == "false") finish() else if (r != "true") { if (web.canGoBack()) web.goBack() else finish() } }
             webAvailable && web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
@@ -270,7 +272,7 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1" else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2111" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -317,6 +319,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (webAvailable) web.onResume()
+        SiteActivity.closed?.let { how -> SiteActivity.closed = null; if (webAvailable && isTv()) web.evaluateJavascript("window.siteBack&&siteBack('$how')", null) }
     }
 
     override fun onDestroy() {
@@ -435,7 +438,7 @@ class MainActivity : Activity() {
             (() => {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
-              const api = {isTv: () => ${isTv()}};
+              const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}};
               for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
@@ -466,7 +469,7 @@ class MainActivity : Activity() {
 
         /** Film, którego autor nie pozwala osadzać: zwykła strona YouTube w oknie programu. */
         fun openYouTubePage(id: String) {
-            if (Regex("[\\w-]{11}").matches(id)) openSite("https://m.youtube.com/watch?v=$id", "youtube")
+            if (Regex("[\\w-]{11}").matches(id)) openSite(if (isTv()) "https://www.youtube.com/watch?v=$id" else "https://m.youtube.com/watch?v=$id", "youtube")
         }
 
         fun setLang(code: String) {

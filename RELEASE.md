@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.10
+## Całe Twoje Wideo by Paker 2.1.11
 
-Telewizor: nowy, prosty ekran z menu ikon, dużymi miniaturami, szukaniem z klawiatury liter i filmem na całym ekranie; działa też na starszych telewizorach.
+Telewizor: przycisk Wstecz wraca z filmu do listy zamiast zamykać program, a filmy, których autor nie pozwala odtwarzać poza YouTube, same otwierają się na całym ekranie i słuchają pilota.
 
-TV: a new, simple screen with an icon menu, large thumbnails, search with an on-screen letter keyboard and full-screen video; it also works on older TVs.
+TV: the Back button returns from a video to the list instead of closing the app, and videos that cannot be embedded open full screen on their own and follow the remote.

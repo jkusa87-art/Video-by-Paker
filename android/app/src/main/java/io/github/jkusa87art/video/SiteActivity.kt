@@ -28,14 +28,24 @@ class SiteActivity : Activity() {
     private lateinit var root: FrameLayout
     private var bar: View? = null
     private var custom: View? = null
+    /** Film z YouTube na telewizorze: sam obraz na całym ekranie, sterowany pilotem (assets/youtube-tv.js). */
+    private var film = false
+    private val tick = object : Runnable { override fun run() {
+        if (isFinishing || isDestroyed) return
+        web.evaluateJavascript("window.pakerFilm?pakerFilm('tick'):''") { r -> if (r == "\"ended\"" && !isFinishing) { closed = "ended"; finish() } }
+        web.postDelayed(this, 1000)
+    } }
+    private fun filmScript(view: WebView) { try { view.evaluateJavascript(assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
 
-    private companion object {
-        val NAMES = mapOf("twitch" to "Twitch", "vimeo" to "Vimeo", "dailymotion" to "Dailymotion", "peertube" to "PeerTube", "archive" to "Archive.org", "tvp" to "TVP VOD",
+    companion object {
+        /** Jak skończył się film z YouTube na telewizorze: „ended” albo „back”. */
+        var closed: String? = null
+        private val NAMES = mapOf("twitch" to "Twitch", "vimeo" to "Vimeo", "dailymotion" to "Dailymotion", "peertube" to "PeerTube", "archive" to "Archive.org", "tvp" to "TVP VOD",
             "cda" to "CDA", "player" to "Player.pl", "netflix" to "Netflix", "hbomax" to "HBO Max", "disney" to "Disney+", "prime" to "Prime Video", "youtube" to "YouTube")
         /** Oficjalne aplikacje: gdy są zainstalowane, na pasku jest skrót do nich. */
-        val APPS = mapOf("netflix" to "com.netflix.mediaclient", "disney" to "com.disney.disneyplus", "hbomax" to "com.wbd.stream", "prime" to "com.amazon.avod.thirdpartyclient",
+        private val APPS = mapOf("netflix" to "com.netflix.mediaclient", "disney" to "com.disney.disneyplus", "hbomax" to "com.wbd.stream", "prime" to "com.amazon.avod.thirdpartyclient",
             "twitch" to "tv.twitch.android.app", "vimeo" to "com.vimeo.android.videoapp", "dailymotion" to "com.dailymotion.dailymotion")
-        const val ORANGE = 0xFFFF7A1A.toInt()
+        private const val ORANGE = 0xFFFF7A1A.toInt()
     }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Local.localized(base))
@@ -74,7 +84,13 @@ class SiteActivity : Activity() {
     private fun pilot(view: WebView) { try { view.evaluateJavascript("window.PakerPilotSite=1;" + assets.open("paker-pilot.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* bez pilota */ } }
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
         val down = e.action == android.view.KeyEvent.ACTION_DOWN
-        if (down && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar()
+        if (film && ::web.isInitialized) when (e.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (down && e.repeatCount == 0) web.evaluateJavascript("window.pakerFilm&&pakerFilm('ok')", null); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('left')", null); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('right')", null); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('show')", null); return true }
+        }
+        if (down && !film && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar()
         if (down && custom == null && ::web.isInitialized) {
             if (e.keyCode == android.view.KeyEvent.KEYCODE_MENU) { (bar as? ViewGroup)?.getChildAt(0)?.requestFocus(); return true }
             if (e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && bar?.hasFocus() == true) { web.requestFocus(); return true }
@@ -118,7 +134,8 @@ class SiteActivity : Activity() {
         if (id == "netflix") { stay = true; root.addView(onlyApp(id), FrameLayout.LayoutParams(-1, -1)); root.addView(top, at); return }
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        root.addView(top, at); showBar()
+        root.addView(top, at); film = id == "youtube" && Regex("[?&]v=[\\w-]{11}").containsMatchIn(url) && packageManager.hasSystemFeature("android.software.leanback")
+        if (film) { closed = "back"; top.visibility = View.GONE; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web.postDelayed(tick, 1500) } else showBar()
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -129,7 +146,7 @@ class SiteActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) { consent(view, id); pilot(view) }
+            override fun onPageFinished(view: WebView, url: String) { consent(view, id); if (film) filmScript(view) else pilot(view) }
             // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -168,6 +185,7 @@ class SiteActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            film -> finish()
             custom != null -> (web.webChromeClient as WebChromeClient).onHideCustomView()
             ::web.isInitialized && web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
