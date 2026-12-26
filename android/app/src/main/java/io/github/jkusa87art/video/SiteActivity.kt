@@ -30,9 +30,19 @@ class SiteActivity : Activity() {
     private var custom: View? = null
     /** Film z YouTube na telewizorze: sam obraz na całym ekranie, sterowany pilotem (assets/youtube-tv.js). */
     private var film = false
+    private var cover: View? = null
+    private val opened = System.currentTimeMillis()
+    private fun uncover() { cover?.let { root.removeView(it) }; cover = null }
     private val tick = object : Runnable { override fun run() {
         if (isFinishing || isDestroyed) return
-        web.evaluateJavascript("window.pakerFilm?pakerFilm('tick'):''") { r -> if (r == "\"ended\"" && !isFinishing) { closed = "ended"; finish() } }
+        web.evaluateJavascript("window.pakerFilm?pakerFilm('tick'):''") { r ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (r == "\"ended\"") { closed = "ended"; finish() } else if (r == "\"on\"") uncover() else if (cover != null && System.currentTimeMillis() - opened > 20000) {
+                // film nie ruszył (np. YouTube prosi o zalogowanie): zostaje zwykła strona sterowana pilotem
+                film = false; uncover(); web.removeCallbacks(this); web.setBackgroundColor(Color.WHITE); web.reload(); web.requestFocus(); showBar()
+            }
+        }
+        if (!film) return
         web.postDelayed(this, 1000)
     } }
     private fun filmScript(view: WebView) { try { view.evaluateJavascript(assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
@@ -135,7 +145,7 @@ class SiteActivity : Activity() {
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         root.addView(top, at); film = id == "youtube" && Regex("[?&]v=[\\w-]{11}").containsMatchIn(url) && packageManager.hasSystemFeature("android.software.leanback")
-        if (film) { closed = "back"; top.visibility = View.GONE; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web.postDelayed(tick, 1500) } else showBar()
+        if (film) { closed = "back"; web.setBackgroundColor(Color.BLACK); cover = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(android.widget.ProgressBar(this@SiteActivity), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER)) }; root.addView(cover, FrameLayout.LayoutParams(-1, -1)); top.visibility = View.GONE; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web.postDelayed(tick, 1500) } else showBar()
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -186,7 +196,7 @@ class SiteActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
-            film -> finish()
+            film || closed == "back" && custom == null -> finish()
             custom != null -> (web.webChromeClient as WebChromeClient).onHideCustomView()
             ::web.isInitialized && web.canGoBack() -> web.goBack()
             else -> @Suppress("DEPRECATION") super.onBackPressed()

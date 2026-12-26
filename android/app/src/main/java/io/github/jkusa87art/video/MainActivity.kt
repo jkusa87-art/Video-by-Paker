@@ -273,7 +273,7 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2112" else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2113" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||

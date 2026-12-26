@@ -2,20 +2,23 @@
    Gra tu oficjalny odtwarzacz na stronie YouTube, bez zmian; chowamy tylko resztę strony. */
 (function () {
   if (window.pakerFilm || !/youtube\.com$/.test(location.hostname)) return;
-  var started = false, shown = 0, bar = null;
+  var started = false, shown = 0, bar = null, off = [], old = null;
   function $(s) { return document.querySelector(s); }
-  function box() { return $('#movie_player') || $('.html5-video-player') || $('#player-container-id'); }
+  function box() { // właściwy odtwarzacz strony filmu, a nie mały podgląd z listy
+    var l = document.querySelectorAll('#movie_player'); for (var i = 0; i < l.length; i++) if (l[i].querySelector('video') && !(l[i].closest && l[i].closest('#inline-preview-player,ytd-miniplayer,ytd-video-preview'))) return l[i]; return null;
+  }
+  function undo() { off.forEach(function (e) { e.style.removeProperty('display'); }); off = []; if (old) old.removeAttribute('style'); old = null; }
   function set(e, o) { for (var k in o) e.style.setProperty(k, o[k], 'important'); }
   function wide() {
-    var p = box(), v = p && p.querySelector('video'); if (!p || !v) return null;
+    var p = box(), v = p && p.querySelector('video'); if (!p || !v) return null; if (old && old !== p) undo(); old = p;
     for (var e = p; e && e !== document.body; e = e.parentElement) {
-      if (e !== p) set(e, { transform: 'none', filter: 'none', contain: 'none', overflow: 'visible', visibility: 'visible' });
-      for (var s = e.parentElement ? e.parentElement.firstElementChild : null; s; s = s.nextElementSibling) if (s !== e && s !== bar && !/^(SCRIPT|STYLE|LINK)$/.test(s.tagName) && !s.contains(p) && !/consent|dialog/i.test(s.tagName) && !s.querySelector('[role=dialog]')) set(s, { display: 'none' });
+      if (off.indexOf(e) >= 0) { off.splice(off.indexOf(e), 1); e.style.removeProperty('display'); } if (e !== p) set(e, { transform: 'none', filter: 'none', contain: 'none', overflow: 'visible', visibility: 'visible' });
+      for (var s = e.parentElement ? e.parentElement.firstElementChild : null; s; s = s.nextElementSibling) if (s !== e && s !== bar && !/^(SCRIPT|STYLE|LINK)$/.test(s.tagName) && !s.contains(p) && !/consent|dialog/i.test(s.tagName) && !s.querySelector('[role=dialog]') && off.indexOf(s) < 0) { off.push(s); set(s, { display: 'none' }); }
     }
     set(p, { position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh', 'max-width': 'none', 'max-height': 'none', 'z-index': '2147483000', background: '#000' });
     var c = v.parentElement; if (c && c !== p) set(c, { width: '100%', height: '100%', top: '0', left: '0' });
     set(v, { width: '100vw', height: '100vh', top: '0', left: '0', 'object-fit': 'contain' });
-    set(document.documentElement, { overflow: 'hidden' }); set(document.body, { overflow: 'hidden', background: '#000' });
+    set(document.documentElement, { overflow: 'hidden', background: '#000' }); set(document.body, { overflow: 'hidden', background: '#000' });
     return v;
   }
   function time(t) { t = Math.floor(t || 0); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s).slice(-2); }
@@ -29,12 +32,14 @@
     bar.children[0].textContent = (v.paused ? '\u275A\u275A  ' : '') + time(v.currentTime); bar.children[2].textContent = isFinite(v.duration) ? time(v.duration) : ''; set(bar.children[1].firstChild, { width: (v.duration ? v.currentTime / v.duration * 100 : 0) + '%' });
   }
   window.pakerFilm = function (k) {
+    if (k === 'leave') { undo(); if (bar) bar.remove(); window.pakerFilm = null; return ''; }
     var v = wide(), p = box(), ad = !!(p && p.classList.contains('ad-showing')); if (!v) return '';
     if (k !== 'tick') shown = Date.now() + 4000;
     if (k === 'ok') { var skip = ad && $('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern'); if (skip && skip.offsetWidth) skip.click(); else if (v.paused) v.play(); else v.pause(); }
     if (!ad && (k === 'left' || k === 'right') && isFinite(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + (k === 'left' ? -10 : 10)));
     if (k === 'tick' && !started) { if (v.currentTime > 0.5 && !v.paused) started = true; else if (v.paused && v.readyState > 1) { var r = v.play(); if (r && r.catch) r.catch(function () {}); } }
-    paint(v); return k === 'tick' && started && !ad && v.ended ? 'ended' : '';
+    paint(v); if (k === 'tick' && !started) console.log('PAKER film', v.readyState, v.paused, v.offsetWidth, p.offsetWidth, location.pathname);
+    return started && !ad && v.ended ? 'ended' : started || ad ? 'on' : '';
   };
   window.pakerFilm('show');
 })();

@@ -1,4 +1,4 @@
-## Całe Twoje Wideo by Paker 2.1.12
+## Całe Twoje Wideo by Paker 2.1.13
 
 Telewizor: płynniejszy film. Pasek sterowania nie zmienia już jakości w trakcie oglądania, po kilku zacięciach program sam przechodzi na niższą jakość (w Ustawieniach można wybrać 1080p, 720p albo 480p), a film przychodzi w formacie, który telewizor dekoduje sprzętowo. Pola tekstowe mają klawiaturę z literami od a do z, wygodną z pilota. Przycisk Wstecz wraca z filmu do listy zamiast zamykać program.
 
