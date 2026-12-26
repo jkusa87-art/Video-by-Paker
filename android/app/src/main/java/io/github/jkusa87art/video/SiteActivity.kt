@@ -179,6 +179,7 @@ class SiteActivity : Activity() {
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             }
         }
+        if (film) Codecs.install(web)
         web.loadUrl(url)
     }
 

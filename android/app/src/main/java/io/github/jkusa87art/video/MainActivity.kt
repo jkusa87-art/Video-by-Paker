@@ -172,6 +172,7 @@ class MainActivity : Activity() {
             try { WebViewCompat.removeWebMessageListener(web, "PakerNative") } catch (_: RuntimeException) {}
             bridgeEnabled = false
         }
+        if (isTv()) Codecs.install(web)
         // Process recreation cannot prove a live sign-in attempt; start fresh.
         web.loadUrl(home())
         root.postDelayed({
@@ -272,7 +273,7 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2111" else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2112" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
