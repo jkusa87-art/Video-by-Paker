@@ -43,6 +43,10 @@ PY
   cat /tmp/l.log
   grep -q 'Local video playing' /tmp/l.log || { adb logcat -d | tail -80; echo 'Local video did not play'; exit 1; }
   if grep -q 'Local video error' /tmp/l.log; then exit 1; fi
+  # przyciski na kierownicy i w słuchawkach trafiają do sesji programu
+  adb shell dumpsys media_session | grep -A12 "$pkg" | head -30
+  adb shell cmd media_session dispatch pause; sleep 1; adb shell cmd media_session dispatch play; sleep 1; adb shell cmd media_session dispatch next; sleep 2
+  adb logcat -d -s PakerVideo:V > /tmp/l.log; for k in pause play next; do grep -q "Media key $k" /tmp/l.log || { cat /tmp/l.log; echo "Media key $k did not reach the player"; exit 1; }; done; echo 'Media keys reach the player'
   adb logcat -d -b crash > /tmp/video-crash.log
   if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
   echo 'Device video listed and played'

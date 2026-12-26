@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.13
+## Całe Twoje Wideo by Paker 2.1.14
 
-Telewizor: płynniejszy film. Pasek sterowania nie zmienia już jakości w trakcie oglądania, po kilku zacięciach program sam przechodzi na niższą jakość (w Ustawieniach można wybrać 1080p, 720p albo 480p), a film przychodzi w formacie, który telewizor dekoduje sprzętowo. Pola tekstowe mają klawiaturę z literami od a do z, wygodną z pilota. Przycisk Wstecz wraca z filmu do listy zamiast zamykać program.
+Samochód i słuchawki: następny i poprzedni film zmienisz przyciskami na kierownicy albo w słuchawkach, działa też odtwarzanie i pauza, a samochód dostaje tytuł filmu. Obok filmu są duże przyciski poprzedniego i następnego. Po dotknięciu filmu odtwarzacz YouTube może sam pokazać ikonę następnego. Telewizor: klawiatura ekranowa wygląda jak w telefonie i można ją przenieść.
 
-TV: smoother playback. The control bar no longer changes the quality while you watch, the app lowers the quality by itself after repeated stalls (Settings: 1080p, 720p or 480p), and videos arrive in a format the TV decodes in hardware. Text fields get an a to z keyboard made for the remote. The Back button returns from a video to the list instead of closing the app.
+Car and headphones: change to the next or previous video with the steering wheel or headset buttons; play and pause work too, and the car receives the video title. Large previous and next buttons sit beside the video. TV: the on-screen keyboard looks like a phone keyboard and can be moved.

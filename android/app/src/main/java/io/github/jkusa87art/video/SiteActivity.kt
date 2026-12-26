@@ -45,6 +45,14 @@ class SiteActivity : Activity() {
         if (!film) return
         web.postDelayed(this, 1000)
     } }
+    /** Film z YouTube otwarty w tym oknie: następny i poprzedni wracają do programu, który włącza kolejny film. */
+    private var keys: MediaKeys? = null
+    private fun mediaKey(k: String) {
+        if (k == "next" || k == "prev") { closed = k; finish(); return }
+        if (!::web.isInitialized) return
+        if (film) web.evaluateJavascript("window.pakerFilm&&pakerFilm('ok')", null)
+        else web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(v)v." + (if (k == "pause") "pause" else "play") + "()})()", null)
+    }
     private fun filmScript(view: WebView) { try { view.evaluateJavascript(assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
 
     companion object {
@@ -94,6 +102,7 @@ class SiteActivity : Activity() {
     private fun pilot(view: WebView) { try { view.evaluateJavascript("window.PakerPilotSite=1;" + assets.open("paker-pilot.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* bez pilota */ } }
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
         val down = e.action == android.view.KeyEvent.ACTION_DOWN
+        if (keys != null) { val k = MediaKeys.of(e.keyCode); if (k == "next" || k == "prev") { if (down && e.repeatCount == 0) mediaKey(k); return true } }
         if (film && ::web.isInitialized) when (e.keyCode) {
             android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (down && e.repeatCount == 0) web.evaluateJavascript("window.pakerFilm&&pakerFilm('ok')", null); return true }
             android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('left')", null); return true }
@@ -189,6 +198,7 @@ class SiteActivity : Activity() {
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             }
         }
+        if (id == "youtube") keys = MediaKeys(this) { mediaKey(it) }
         if (film) Codecs.install(web)
         web.loadUrl(url)
     }
@@ -203,7 +213,11 @@ class SiteActivity : Activity() {
         }
     }
 
+    override fun onStart() { super.onStart(); keys?.state(true) }
+    override fun onStop() { keys?.off(); super.onStop() }
+
     override fun onDestroy() {
+        keys?.release(); keys = null
         CookieManager.getInstance().flush()
         bar?.removeCallbacks(hide)
         if (::web.isInitialized) web.destroy()

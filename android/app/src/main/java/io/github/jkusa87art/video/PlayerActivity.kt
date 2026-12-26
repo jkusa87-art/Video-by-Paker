@@ -41,6 +41,8 @@ class PlayerActivity : Activity() {
     private var position = -1L // -1: weź zapamiętane miejsce
     private var playing = true
     private var pip = false
+    private var keys: MediaKeys? = null
+    private fun mediaKey(k: String) { val p = player ?: return; when (k) { "next" -> p.seekToNextMediaItem(); "prev" -> p.seekToPrevious(); "pause" -> p.pause(); else -> p.play() } }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Local.localized(base))
 
@@ -99,15 +101,16 @@ class PlayerActivity : Activity() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true).build()
         player = p
+        keys = MediaKeys(this) { mediaKey(it) }
         p.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(m: MediaItem?, reason: Int) { name.text = m?.mediaMetadata?.title ?: "" }
+            override fun onMediaItemTransition(m: MediaItem?, reason: Int) { name.text = m?.mediaMetadata?.title ?: ""; keys?.now(name.text.toString(), "") }
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 if (old.mediaItemIndex != new.mediaItemIndex) old.mediaItem?.let { mark(it.mediaId, if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) 0 else old.positionMs, C.TIME_UNSET) }
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && !tv()) requestedOrientation = if (size.width > size.height) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
             }
-            override fun onIsPlayingChanged(on: Boolean) { view.keepScreenOn = on; if (on) android.util.Log.i("PakerVideo", "Local video playing") }
+            override fun onIsPlayingChanged(on: Boolean) { view.keepScreenOn = on; keys?.state(on); if (on) android.util.Log.i("PakerVideo", "Local video playing") }
             override fun onPlayerError(error: PlaybackException) {
                 android.util.Log.w("PakerVideo", "Local video error " + error.errorCodeName)
                 Toast.makeText(this@PlayerActivity, R.string.local_error, Toast.LENGTH_LONG).show()
@@ -130,7 +133,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun release() {
-        val p = player ?: return
+        val p = player ?: return; keys?.release(); keys = null
         index = p.currentMediaItemIndex; position = p.currentPosition; playing = p.playWhenReady
         p.currentMediaItem?.let { mark(it.mediaId, p.currentPosition, p.duration) }
         view.player = null; player = null

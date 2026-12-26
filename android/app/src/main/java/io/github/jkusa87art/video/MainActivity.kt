@@ -261,6 +261,8 @@ class MainActivity : Activity() {
 
     /** Obraz w obrazie: film gra dalej w małym oknie nad innymi aplikacjami. */
     private var watching = false
+    private val keys by lazy { MediaKeys(this) { k -> pageKey(k) } }
+    private fun pageKey(k: String) { if (webAvailable && SecurityPolicy.main(web.url)) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null) }
     private var inPip = false
 
     private fun enterPip() {
@@ -273,7 +275,7 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2113" else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2114" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -287,10 +289,12 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause"
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "ff"
             KeyEvent.KEYCODE_MEDIA_REWIND -> "rew"
+            KeyEvent.KEYCODE_MEDIA_NEXT -> "next"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "prev"
             else -> null
         }
         if (k != null && webAvailable) {
-            if (event.action == KeyEvent.ACTION_DOWN) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null)
+            if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || k == "ff" || k == "rew")) { if (k == "next" || k == "prev") android.util.Log.i("PakerVideo", "Media key $k"); pageKey(k) }
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -309,6 +313,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        keys.off()
         if (webAvailable) web.onPause() // zamknięcie okna obrazu w obrazie zatrzymuje film
     }
 
@@ -320,7 +325,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (webAvailable) web.onResume()
-        SiteActivity.closed?.let { how -> SiteActivity.closed = null; if (webAvailable && isTv()) web.evaluateJavascript("window.siteBack&&siteBack('$how')", null) }
+        SiteActivity.closed?.let { how -> SiteActivity.closed = null; if (webAvailable && (isTv() || how == "next" || how == "prev")) web.evaluateJavascript("window.siteBack&&siteBack('$how')", null) }
     }
 
     override fun onDestroy() {
@@ -328,6 +333,7 @@ class MainActivity : Activity() {
         attempt = null; pendingAuth = null; pageGeneration++
         if (webAvailable) web.destroy()
         webAvailable = false
+        keys.release()
         super.onDestroy()
     }
 
@@ -416,6 +422,7 @@ class MainActivity : Activity() {
                     "openInBrave" -> bridge.openInBrave(args.getString(0))
                     "enterPip" -> bridge.enterPip()
                     "setWatching" -> bridge.setWatching(args.getBoolean(0))
+                    "setNow" -> bridge.setNow(args.getString(0), args.optString(1))
                     "openYouTubeApp" -> bridge.openYouTubeApp(args.getString(0))
                     "openCastSettings" -> bridge.openCastSettings()
                     "openSite" -> bridge.openSite(args.getString(0), args.getString(1))
@@ -440,7 +447,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -457,7 +464,9 @@ class MainActivity : Activity() {
 
         fun enterPip() { runOnUiThread { this@MainActivity.enterPip() } }
 
-        fun setWatching(on: Boolean) { watching = on }
+        fun setWatching(on: Boolean) { watching = on; runOnUiThread { if (!isDestroyed) keys.state(on) } }
+
+        fun setNow(title: String, channel: String) { runOnUiThread { if (!isDestroyed) keys.now(title, channel) } }
 
         fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
 
