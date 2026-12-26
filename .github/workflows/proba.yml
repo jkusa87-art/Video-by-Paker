@@ -1,0 +1,11 @@
+name: proba
+on: { push: { branches: [proba-youtube] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm i --prefix /tmp/n --no-save --ignore-scripts playwright@1.51.1
+          NODE_PATH=/tmp/n/node_modules CHROME_BIN=$(command -v google-chrome) node proba.cjs
