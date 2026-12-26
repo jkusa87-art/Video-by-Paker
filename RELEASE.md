@@ -1,4 +1,4 @@
-## Całe Twoje Wideo by Paker 2.1.11
+## Całe Twoje Wideo by Paker 2.1.12
 
 Telewizor: przycisk Wstecz wraca z filmu do listy zamiast zamykać program, a filmy, których autor nie pozwala odtwarzać poza YouTube, same otwierają się na całym ekranie i słuchają pilota.
 
