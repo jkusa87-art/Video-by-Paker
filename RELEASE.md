@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.14
+## Całe Twoje Wideo by Paker 2.1.15
 
-Samochód i słuchawki: następny i poprzedni film zmienisz przyciskami na kierownicy albo w słuchawkach, działa też odtwarzanie i pauza, a samochód dostaje tytuł filmu. Obok filmu są duże przyciski poprzedniego i następnego. Po dotknięciu filmu odtwarzacz YouTube może sam pokazać ikonę następnego. Telewizor: klawiatura ekranowa wygląda jak w telefonie i można ją przenieść.
+Szukanie i wybieranie głosem: dotknij mikrofonu i powiedz tytuł albo „włącz” i tytuł, a program od razu puści pierwszy film. Wyniki mają numery, więc wystarczy powiedzieć „drugi” albo „numer 5”. Przy filmie działają też „następny”, „poprzedni”, „pauza” i „wróć”.
 
-Car and headphones: change to the next or previous video with the steering wheel or headset buttons; play and pause work too, and the car receives the video title. Large previous and next buttons sit beside the video. TV: the on-screen keyboard looks like a phone keyboard and can be moved.
+Voice search and control: tap the microphone and say a title, or “play” and a title to start the first video at once. Results are numbered, so you can say “second” or “number 5”. While watching you can also say “next”, “previous”, “pause” and “back”.

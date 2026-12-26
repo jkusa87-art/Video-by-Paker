@@ -262,6 +262,18 @@ class MainActivity : Activity() {
     /** Obraz w obrazie: film gra dalej w małym oknie nad innymi aplikacjami. */
     private var watching = false
     private val keys by lazy { MediaKeys(this) { k -> pageKey(k) } }
+    private val speech by lazy { Speech(this) { o ->
+        if (webAvailable && SecurityPolicy.main(web.url)) web.evaluateJavascript("window.pakerSpeech&&window.pakerSpeech(" + o.toString().replace("\u2028", " ").replace("\u2029", " ") + ")", null)
+    } }
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, granted: IntArray) {
+        super.onRequestPermissionsResult(code, names, granted)
+        if (code == Speech.PERMISSION) speech.permission(granted.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        if (code == Speech.WINDOW) speech.result(result == RESULT_OK, data)
+    }
     private fun pageKey(k: String) { if (webAvailable && SecurityPolicy.main(web.url)) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null) }
     private var inPip = false
 
@@ -275,7 +287,7 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2114" else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2115" else BASE
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -333,7 +345,7 @@ class MainActivity : Activity() {
         attempt = null; pendingAuth = null; pageGeneration++
         if (webAvailable) web.destroy()
         webAvailable = false
-        keys.release()
+        keys.release(); speech.stop()
         super.onDestroy()
     }
 
@@ -435,6 +447,7 @@ class MainActivity : Activity() {
                     "setTheme" -> bridge.setTheme(args.getBoolean(0))
                     "setConsent" -> bridge.setConsent(args.getString(0))
                     "openLocal" -> runOnUiThread { openLocal() }
+                    "voice" -> { val go = args.getString(0) == "start"; val tag = args.optString(1); runOnUiThread { if (!isDestroyed) { if (go) speech.start(tag) else speech.stop() } } }
                     "share" -> bridge.share(args.getString(0), args.optString(1))
                 }
             } catch (_: Exception) { /* invalid message */ }
@@ -447,7 +460,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow','voice']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
