@@ -110,12 +110,14 @@
     /* z lewej, a gdy zasłoniłaby pole – z prawej */
     var r = e.getBoundingClientRect(), k = p.getBoundingClientRect(); p.style[r.bottom > k.top && r.left < k.width && r.right < innerWidth - k.width ? 'right' : 'left'] = '.9em';
     p.addEventListener('mousedown', function (v) { v.preventDefault(); }); p.addEventListener('click', function (v) { var b = v.target.closest('button'); v.stopPropagation(); if (b) { pick(b); press(b); } });
-    undo = back();
+    undo = back(); tell(true);
   }
-  function close(popped) { if (!el) return; var u = undo; el = undo = sel = null; if (host) host.remove(); host = root = null; if (u) u(popped); }
+  /* program, który sam obsługuje strzałki (np. kulka w przeglądarce), oddaje je na ten czas klawiaturze */
+  function tell(on) { var e; try { e = new CustomEvent('paker-klawiatura', { detail: on }); } catch (x) { return; } window.dispatchEvent(e); }
+  function close(popped) { if (!el) return; var u = undo; el = undo = sel = null; if (host) host.remove(); host = root = null; if (u) u(popped); tell(false); }
   /* Programy pytają stronę, czy „Wstecz” coś zamknęło (pakerBack, tvBack i podobne). Gdy strona nie ma takiej funkcji, dokładamy krok w historii. */
   function back() {
-    var was = [], known = false;
+    var was = [], known = !!window.PakerKlawiaturaWstecz; /* program sam ją zamyka przyciskiem Wstecz */
     function wrap(o, n, make) { var had = Object.prototype.hasOwnProperty.call(o, n), old = o[n], mine = make(old); try { o[n] = mine; } catch (x) { return; } if (o[n] === mine) was.push(function () { if (o[n] !== mine) return; if (had) o[n] = old; else try { delete o[n]; } catch (x) { o[n] = undefined; } }); }
     function shut() { close(); return true; }
     ['pakerBack', 'tvBack'].forEach(function (n) { if (typeof window[n] === 'function') known = true; wrap(window, n, function () { return shut; }); });
@@ -138,6 +140,8 @@
     if (D[e.key] && !field(a)) dpad = true; else if (e.key && e.key.length === 1 && field(a)) { a.setAttribute('data-kl-hand', ''); return; } /* prawdziwa klawiatura */
     if (e.key === 'Enter' && !e.repeat && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && field(a) && !a.hasAttribute('data-kl-hand') && tv()) { stop(e); swallow = true; open(a); }
   }, true);
+  /* kliknięcie pola kulką z pilota albo myszą */
+  window.addEventListener('click', function (e) { var t = e.target; if (self || !field(t) || t === el || !tv()) return; if (el) close(); t.focus({ preventScroll: true }); open(t); }, true);
   ['keypress', 'keyup'].forEach(function (n) { window.addEventListener(n, function (e) { if (self) return; if (swallow && e.key === 'Enter') { if (n === 'keyup') swallow = false; stop(e); } else if (el && !e.ctrlKey) stop(e); }, true); });
   window.addEventListener('focusin', function (e) { if (field(e.target) && tv()) quiet(e.target); }, true);
   window.addEventListener('focusout', function (e) { if (e.target.removeAttribute) e.target.removeAttribute('data-kl-hand'); setTimeout(function () { if (el && !document.hidden && live() && document.activeElement !== el && field(document.activeElement)) close(); }, 60); }, true);
