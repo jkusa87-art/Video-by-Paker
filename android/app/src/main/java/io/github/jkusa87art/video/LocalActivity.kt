@@ -74,6 +74,7 @@ class LocalActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var note: TextView
     private lateinit var allow: Button
+    private val tv by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Local.localized(base))
 
@@ -97,8 +98,10 @@ class LocalActivity : Activity() {
             setText(id); isAllCaps = false; textSize = 14f; minHeight = dp(40); minimumHeight = dp(40)
             setPadding(dp(16), 0, dp(16), 0); stateListAnimator = null
             fun paint(focus: Boolean) {
-                background = pill(if (main || focus) Color.parseColor("#FF7A1A") else panel)
-                setTextColor(if (main || focus) Color.parseColor("#0F0F0F") else ink)
+                // na telewizorze pełny kolor i biała obwódka znaczą tylko jedno: ten przycisk jest zaznaczony
+                val full = focus || (main && !tv)
+                background = pill(if (full) Color.parseColor("#FF7A1A") else panel).apply { if (focus) setStroke(dp(4), Color.WHITE) else if (main && tv) setStroke(dp(2), Color.parseColor("#FF7A1A")) }
+                setTextColor(if (full) Color.parseColor("#0F0F0F") else ink)
             }
             paint(false); setOnFocusChangeListener { _, f -> paint(f) }
             setOnClickListener { act() }
@@ -109,13 +112,13 @@ class LocalActivity : Activity() {
         head.addView(TextView(this).apply {
             text = "←"; textSize = 24f; setTextColor(ink); gravity = Gravity.CENTER
             contentDescription = getString(R.string.local_back); isFocusable = true
-            setOnFocusChangeListener { _, f -> setTextColor(if (f) Color.parseColor("#FF7A1A") else ink) }
+            setOnFocusChangeListener { _, f -> setTextColor(if (f) Color.parseColor("#0F0F0F") else ink); background = if (f) pill(Color.parseColor("#FF7A1A")).apply { setStroke(dp(4), Color.WHITE) } else null }
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         head.addView(TextView(this).apply {
             text = getString(R.string.local_title); textSize = 18f; setTextColor(ink); maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(button(R.string.local_open, false) { pick() })
+        if (canPick()) head.addView(button(R.string.local_open, false) { pick() })
         root.addView(head)
 
         search = EditText(this).apply {
@@ -229,6 +232,8 @@ class LocalActivity : Activity() {
         allow.setText(if (some()) R.string.local_more else R.string.local_allow)
         allow.visibility = if (everything()) View.GONE else View.VISIBLE
         search.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        // pilot zaczyna od tego, co jest do zrobienia; po zgodzie przechodzi na listę filmów
+        if (tv) { if (shown.isNotEmpty()) { if (currentFocus == null || currentFocus === allow) grid.requestFocus() } else if (allow.visibility == View.VISIBLE && (currentFocus == null || currentFocus === grid)) allow.requestFocus() }
     }
 
     private fun thumb(view: ImageView, v: LocalVideo) {
@@ -254,9 +259,13 @@ class LocalActivity : Activity() {
     }
 
     // ---- pojedynczy plik wskazany w oknie systemu (nie wymaga uprawnień)
+    private fun picker() = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+    /** Telewizor zwykle nie ma okna wyboru pliku, tylko zaślepkę z komunikatem „Żadna aplikacja nie może obsłużyć tej operacji”. Filmy, także z pendrive’a, są wtedy na liście. */
+    private fun canPick() = !tv || picker().resolveActivity(packageManager)?.packageName?.contains("stub", true) == false
+
     @Suppress("DEPRECATION")
     private fun pick() {
-        try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"), PICK) }
+        try { startActivityForResult(picker(), PICK) }
         catch (_: Exception) { Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show() }
     }
 
