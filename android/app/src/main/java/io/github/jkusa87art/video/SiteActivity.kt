@@ -178,6 +178,8 @@ class SiteActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            // zanim film ruszy: czarno, a nie szary obrazek ze strzałką, który WebView wstawia w pusty odtwarzacz
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
             // filmy z zabezpieczeniem (Disney+, HBO Max…): zgoda tylko na odtwarzanie, i tylko dla stron tego serwisu
             override fun onPermissionRequest(request: PermissionRequest) {
                 val ok = SecurityPolicy.site(request.origin.toString(), id) && request.resources.contains(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)

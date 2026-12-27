@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.15
+## Całe Twoje Wideo by Paker 2.1.16
 
-Szukanie i wybieranie głosem: dotknij mikrofonu i powiedz tytuł albo „włącz” i tytuł, a program od razu puści pierwszy film. Wyniki mają numery, więc wystarczy powiedzieć „drugi” albo „numer 5”. Przy filmie działają też „następny”, „poprzedni”, „pauza” i „wróć”.
+Android i telewizor: zanim film się wczyta, ekran jest czarny. Zniknął szary obrazek ze strzałką.
 
-Voice search and control: tap the microphone and say a title, or “play” and a title to start the first video at once. Results are numbered, so you can say “second” or “number 5”. While watching you can also say “next”, “previous”, “pause” and “back”.
+Android and TV: the screen is black until the video loads. The grey picture with the arrow is gone.

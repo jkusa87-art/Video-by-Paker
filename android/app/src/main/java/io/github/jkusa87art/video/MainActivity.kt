@@ -144,6 +144,8 @@ class MainActivity : Activity() {
         }
 
         web.webChromeClient = object : WebChromeClient() {
+            // zanim film ruszy: czarno, a nie szary obrazek ze strzałką, który WebView wstawia w pusty odtwarzacz
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
             // pełny ekran odtwarzacza
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 if (full != null) { callback.onCustomViewHidden(); return }
