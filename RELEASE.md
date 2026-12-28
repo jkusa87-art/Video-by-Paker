@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.17
+## Całe Twoje Wideo by Paker 2.1.18
 
-Telewizor, Filmy z urządzenia: przycisk „Zezwól” jest od razu zaznaczony i widać to wyraźnie (pełny kolor i biała obwódka). „Otwórz plik” pojawia się tylko tam, gdzie telewizor ma okno wyboru pliku. Zaznaczenie na stronach rysuje się w środku przycisku.
+Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”. Pominięta wersja już nie wraca, a o następnej program zapyta znowu.
 
-TV, Videos on this device: the “Allow” button is selected straight away and clearly visible (full colour and a white outline). “Open file” appears only where the TV has a file picker. On pages, the highlight is drawn inside the button.
+When a new version is out, the program asks: “Update” or “Skip”. A skipped version does not come back, and the program asks again about the next one.

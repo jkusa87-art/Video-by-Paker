@@ -187,6 +187,7 @@ class MainActivity : Activity() {
             android.util.Log.e("PakerVideo", "WebView startup failed", e)
             showStartupProblem()
         }
+        PakerWersja.check(this, "video")
     }
 
     private fun showStartupProblem() {
