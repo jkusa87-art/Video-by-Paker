@@ -2,6 +2,7 @@
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
 const electron = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const { app, BrowserWindow, WebContentsView, shell, Menu, ipcMain, session } = electron;
 const path = require('path');
 const fs = require('fs');

@@ -1,6 +1,6 @@
 {
   "name": "video-by-paker",
-  "version": "2.1.18",
+  "version": "2.1.19",
   "description": "All Your Video by Paker — YouTube, serwisy wideo i własne pliki",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
@@ -19,6 +19,7 @@
     "productName": "Video by Paker",
     "files": [
       "main.js",
+      "menu-pol.js",
       "preload.js",
       "skip-ads.js",
       "consent.js",
