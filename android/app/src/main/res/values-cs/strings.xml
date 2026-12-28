@@ -18,4 +18,5 @@
     <string name="site_only_get">%1$s neumožňuje sledování v jiných programech. Nainstalujte oficiální aplikaci a otevře se odsud.</string>
     <string name="site_open">Otevřít %1$s</string>
     <string name="site_get">Stáhnout z Google Play</string>
+    <string name="music_name">Všechna vaše hudba by Paker</string>
 </resources>

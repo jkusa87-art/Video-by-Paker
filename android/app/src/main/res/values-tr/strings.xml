@@ -18,4 +18,5 @@
     <string name="site_only_get">%1$s başka programların içinde izlemeye izin vermiyor. Resmî uygulamasını yükleyin, buradan açılır.</string>
     <string name="site_open">%1$s aç</string>
     <string name="site_get">Google Play’den indir</string>
+    <string name="music_name">Tüm Müziğiniz by Paker</string>
 </resources>

@@ -18,4 +18,5 @@
     <string name="site_only_get">%1$s does not allow watching inside other programs. Install its official app and it will open from here.</string>
     <string name="site_open">Open %1$s</string>
     <string name="site_get">Get it from Google Play</string>
+    <string name="music_name">All Your Music by Paker</string>
 </resources>

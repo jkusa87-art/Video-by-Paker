@@ -18,4 +18,5 @@
     <string name="site_only_get">%1$s erlaubt keine Wiedergabe in anderen Programmen. Installiere die offizielle App, dann öffnet sie sich von hier.</string>
     <string name="site_open">%1$s öffnen</string>
     <string name="site_get">Bei Google Play laden</string>
+    <string name="music_name">Ihre ganze Musik by Paker</string>
 </resources>

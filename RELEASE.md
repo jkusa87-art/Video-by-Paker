@@ -1,5 +1,9 @@
 ## Całe Twoje Wideo by Paker 2.1.18
 
-Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”. Pominięta wersja już nie wraca, a o następnej program zapyta znowu.
+Na telewizorze są teraz dwie ikony tego programu: Całe Twoje Wideo i Cała Twoja Muzyka. Muzyka otwiera się od razu z rzędami „Ostatnio uruchamiane”, „Posłuchaj jeszcze raz” i popularną muzyką z YouTube. Spotify i inne serwisy są w menu z lewej.
 
-When a new version is out, the program asks: “Update” or “Skip”. A skipped version does not come back, and the program asks again about the next one.
+Gdy pojawi się nowa wersja, program zapyta: „Aktualizuj” albo „Pomiń”.
+
+On a TV the program now has two icons: All Your Video and All Your Music. Music opens straight to “Recently played”, “Listen again” and popular music from YouTube. Spotify and other services are in the menu on the left.
+
+When a new version is out, the program asks: “Update” or “Skip”.

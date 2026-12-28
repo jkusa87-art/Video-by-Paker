@@ -18,4 +18,5 @@
     <string name="site_only_get">%1$s ne permet pas la lecture dans d’autres programmes. Installez l’application officielle, elle s’ouvrira d’ici.</string>
     <string name="site_open">Ouvrir %1$s</string>
     <string name="site_get">Télécharger sur Google Play</string>
+    <string name="music_name">Toute votre musique by Paker</string>
 </resources>
