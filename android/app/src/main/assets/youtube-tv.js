@@ -31,9 +31,26 @@
     var on = Date.now() < shown || (v && v.paused && started); set(bar, { display: on ? 'flex' : 'none' }); if (!on || !v) return;
     bar.children[0].textContent = (v.paused ? '\u275A\u275A  ' : '') + time(v.currentTime); bar.children[2].textContent = isFinite(v.duration) ? time(v.duration) : ''; set(bar.children[1].firstChild, { width: (v.duration ? v.currentTime / v.duration * 100 : 0) + '%' });
   }
+  function sound(p, v) { // YouTube potrafi zacząć film bez dźwięku, z przyciskiem „Wyłącz wyciszenie”, którego pilotem nie da się nacisnąć
+    var b = p.querySelector('.ytp-unmute'), quiet = v.muted || !!(p.isMuted && p.isMuted()), playing = !v.paused;
+    if (quiet) {
+      try { if (p.unMute) p.unMute(); if (p.getVolume && p.getVolume() === 0) p.setVolume(100); } catch (e) { /* zostaje sam element wideo */ }
+      v.muted = false; if (v.volume === 0) v.volume = 1;
+      if (playing && v.paused) { var r = v.play(); if (r && r.catch) r.catch(function () {}); }
+    }
+    if (b && !v.muted) set(b, { display: 'none' });
+  }
+  var ccFor = '', ccLeft = 0;
+  function captions(p) { // napisy wyłączone w programie: YouTube włącza je sam, zwłaszcza gdy film rusza bez dźwięku
+    if (window.pakerCc) return;
+    if (!document.getElementById('paker-cc')) { var s = document.createElement('style'); s.id = 'paker-cc'; s.textContent = '.ytp-caption-window-container,.caption-window{display:none!important}'; document.head.appendChild(s); }
+    if (ccFor !== location.search) { ccFor = location.search; ccLeft = 5; }
+    if (ccLeft > 0) { ccLeft--; try { if (p.setOption) p.setOption('captions', 'track', {}); } catch (e) { /* film bez napisów */ } }
+  }
   window.pakerFilm = function (k) {
     if (k === 'leave') { undo(); if (bar) bar.remove(); window.pakerFilm = null; return ''; }
     var v = wide(), p = box(), ad = !!(p && p.classList.contains('ad-showing')); if (!v) return '';
+    if (v.readyState > 0) { sound(p, v); captions(p); }
     if (k !== 'tick') shown = Date.now() + 4000;
     if (k === 'ok') { var skip = ad && $('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern'); if (skip && skip.offsetWidth) skip.click(); else if (v.paused) v.play(); else v.pause(); }
     if (!ad && (k === 'left' || k === 'right') && isFinite(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + (k === 'left' ? -10 : 10)));

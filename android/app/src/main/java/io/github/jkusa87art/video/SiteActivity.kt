@@ -53,7 +53,7 @@ class SiteActivity : Activity() {
         if (film) web.evaluateJavascript("window.pakerFilm&&pakerFilm('ok')", null)
         else web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(v)v." + (if (k == "pause") "pause" else "play") + "()})()", null)
     }
-    private fun filmScript(view: WebView) { try { view.evaluateJavascript(assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
+    private fun filmScript(view: WebView) { try { view.evaluateJavascript("window.pakerCc=" + intent.getBooleanExtra("cc", false) + ";" + assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
 
     companion object {
         /** Jak skończył się film z YouTube na telewizorze: „ended” albo „back”. */

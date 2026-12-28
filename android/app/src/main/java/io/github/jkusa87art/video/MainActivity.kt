@@ -511,7 +511,15 @@ class MainActivity : Activity() {
 
         /** Film, którego autor nie pozwala osadzać: zwykła strona YouTube w oknie programu. */
         fun openYouTubePage(id: String) {
-            if (Regex("[\\w-]{11}").matches(id)) openSite(if (isTv()) "https://www.youtube.com/watch?v=$id" else "https://m.youtube.com/watch?v=$id", "youtube")
+            if (!Regex("[\\w-]{11}").matches(id)) return
+            val url = if (isTv()) "https://www.youtube.com/watch?v=$id" else "https://m.youtube.com/watch?v=$id"
+            // ustawienie „Napisy domyślnie włączone” z programu obowiązuje też na stronie YouTube
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                web.evaluateJavascript("(()=>{try{return localStorage.getItem('paker-video-cc')==='true'}catch(e){return false}})()") { r ->
+                    if (!isDestroyed) startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", "youtube").putExtra("cc", r == "true"))
+                }
+            }
         }
 
         fun setLang(code: String) {
