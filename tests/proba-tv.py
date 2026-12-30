@@ -23,8 +23,8 @@ def site(act,wait=28,**x):
     sh('shell','am','force-stop',PKG); a=['shell','am','start','-n',f'{PKG}/.{act}']
     for k,v in x.items(): a+=['--es',k,f"'{v}'"]
     print(sh(*a).decode()); time.sleep(wait)
-for i,u in [('player','https://player.pl/'),('spotify','https://open.spotify.com/'),('cda','https://www.cda.pl/')]:
-    site('SiteActivity',url=u,id=i); ball(i,i)
+for i,u in [('ytmusic','https://music.youtube.com/'),('soundcloud','https://soundcloud.com/'),('tidal','https://tidal.com/'),('deezer','https://www.deezer.com/')]:
+    site('SiteActivity',url=u,id=i); ball(i,'music.youtube' if i=='ytmusic' else i)
 if KIND=='tv':
     keys(82); time.sleep(1); shot('menu')
     site('SiteActivity',wait=45,url='https://www.youtube.com/watch?v=aqz-KE-bpKQ',id='youtube'); shot('yt')
