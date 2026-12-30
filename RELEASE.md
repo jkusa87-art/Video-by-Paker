@@ -1,5 +1,5 @@
-## Całe Twoje Wideo by Paker 2.1.22
+## Całe Twoje Wideo by Paker 2.1.23
 
-Animacja ikony w programie i w instalatorze pokazuje już tylko własną ikonę. Wcześniej wplatały się w nią ikony innych programów.
+Na telewizorze strony serwisów (Player.pl, CDA, Twitch, a w Muzyce Spotify, TIDAL i pozostałe) obsługuje się pomarańczową kulką, tak jak w Przeglądarce by Paker: strzałki ją przesuwają, OK klika, a brzeg ekranu przewija stronę. Menu pokazuje przyciski „Wróć” i „Zamknij”, przytrzymane Wstecz zamyka serwis. Na telefonie, tablecie i w radiu z dotykiem nic się nie zmienia. Filmy z YouTube otwierane na jego stronie proszą na telewizorze o obraz do 1080p, a gdy film staje, program schodzi z jakością.
 
-The animated icon in the app and the installer now shows only its own artwork. Icons of other apps were mixed into it before.
+On a TV, service pages (Player.pl, CDA, Twitch, and Spotify, TIDAL and others in Music) are now controlled with the orange ball, just like in Browser by Paker: arrows move it, OK clicks and the screen edge scrolls the page. Menu shows the Back and Close buttons, holding Back closes the service. Nothing changes on phones, tablets and car radios with a touchscreen. Videos opened on the YouTube page now ask for up to 1080p on a TV, and the app lowers the quality when playback keeps stopping.

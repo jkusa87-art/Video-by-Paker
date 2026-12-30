@@ -39,7 +39,7 @@ class SiteActivity : Activity() {
             if (isFinishing || isDestroyed) return@evaluateJavascript
             if (r == "\"ended\"") { closed = "ended"; finish() } else if (r == "\"on\"") uncover() else if (cover != null && System.currentTimeMillis() - opened > 20000) {
                 // film nie ruszył (np. YouTube prosi o zalogowanie): zostaje zwykła strona sterowana pilotem
-                film = false; uncover(); web.removeCallbacks(this); web.setBackgroundColor(Color.WHITE); web.reload(); web.requestFocus(); showBar()
+                film = false; if (tv) cursor.show(); uncover(); web.removeCallbacks(this); web.setBackgroundColor(Color.WHITE); web.reload(); web.requestFocus(); showBar()
             }
         }
         if (!film) return
@@ -53,7 +53,7 @@ class SiteActivity : Activity() {
         if (film) web.evaluateJavascript("window.pakerFilm&&pakerFilm('ok')", null)
         else web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(v)v." + (if (k == "pause") "pause" else "play") + "()})()", null)
     }
-    private fun filmScript(view: WebView) { try { view.evaluateJavascript("window.pakerCc=" + intent.getBooleanExtra("cc", false) + ";" + assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
+    private fun filmScript(view: WebView) { try { view.evaluateJavascript("window.pakerCc=" + intent.getBooleanExtra("cc", false) + ";window.pakerQ=" + intent.getIntExtra("quality", 0) + ";" + assets.open("youtube-tv.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* zwykła strona */ } }
 
     companion object {
         /** Jak skończył się film z YouTube na telewizorze: „ended” albo „back”. */
@@ -90,6 +90,11 @@ class SiteActivity : Activity() {
         app(id)?.let { i -> addView(button(getString(R.string.site_app), false) { launch(i) }, row().apply { rightMargin = dp(8) }) }
         addView(button("✕  " + getString(R.string.site_close), false) { finish() }, row())
     }
+    /** Telewizor bez dotyku: po stronie chodzi się kulką jak w Przeglądarce by Paker. Tablet i radio w samochodzie mają dotyk, więc tam kulki nie ma. */
+    private val tv by lazy { PakerCursor.tv(this) }
+    private val cursor by lazy { PakerCursor(this) }
+    /** Kulka działa na stronach serwisów; film z YouTube ma własne sterowanie, a Netflix pokazuje tylko przyciski. */
+    private val ball get() = tv && !film && ::web.isInitialized
     private var stay = false
     private val hide = Runnable { bar?.let { v -> if (v.hasFocus()) showBar() else if (!stay) v.animate().alpha(0f).setDuration(250).withEndAction { v.visibility = View.GONE }.start() } }
     private fun showBar() {
@@ -97,7 +102,7 @@ class SiteActivity : Activity() {
         v.removeCallbacks(hide); v.animate().cancel(); v.alpha = 1f; v.visibility = View.VISIBLE; v.bringToFront()
         if (!stay) v.postDelayed(hide, 4000)
     }
-    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) showBar(); return super.dispatchTouchEvent(e) }
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean { if (!ball && e.actionMasked == android.view.MotionEvent.ACTION_DOWN) showBar(); return super.dispatchTouchEvent(e) }
     /** Pilot: strzałki chodzą po przyciskach strony, a z jej górnego brzegu przechodzą na pasek z powrotem. */
     private fun pilot(view: WebView) { try { view.evaluateJavascript("window.PakerPilotSite=1;" + assets.open("paker-pilot.js").use { it.readBytes().toString(Charsets.UTF_8) }, null) } catch (_: Exception) { /* bez pilota */ } }
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
@@ -108,6 +113,13 @@ class SiteActivity : Activity() {
             android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('left')", null); return true }
             android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('right')", null); return true }
             android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) web.evaluateJavascript("window.pakerFilm&&pakerFilm('show')", null); return true }
+        }
+        if (ball) {
+            // Menu pokazuje przyciski „Wróć” i „Zamknij” (poza tym nie zasłaniają strony), przytrzymane Wstecz zamyka serwis
+            if (e.keyCode == android.view.KeyEvent.KEYCODE_MENU) { if (down) showBar(); return true }
+            if (e.keyCode == android.view.KeyEvent.KEYCODE_BACK && down && e.isLongPress) { finish(); return true }
+            if (cursor.page(e, web)) return true
+            return super.dispatchKeyEvent(e)
         }
         if (down && !film && e.keyCode != android.view.KeyEvent.KEYCODE_BACK) showBar()
         if (down && custom == null && ::web.isInitialized) {
@@ -154,7 +166,7 @@ class SiteActivity : Activity() {
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         root.addView(top, at); film = id == "youtube" && Regex("[?&]v=[\\w-]{11}").containsMatchIn(url) && packageManager.hasSystemFeature("android.software.leanback")
-        if (film) { closed = "back"; web.setBackgroundColor(Color.BLACK); cover = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(android.widget.ProgressBar(this@SiteActivity), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER)) }; root.addView(cover, FrameLayout.LayoutParams(-1, -1)); top.visibility = View.GONE; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web.postDelayed(tick, 1500) } else showBar()
+        if (film) { closed = "back"; web.setBackgroundColor(Color.BLACK); cover = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); addView(android.widget.ProgressBar(this@SiteActivity), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER)) }; root.addView(cover, FrameLayout.LayoutParams(-1, -1)); top.visibility = View.GONE; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); web.postDelayed(tick, 1500) } else { showBar(); if (tv) cursor.show() }
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -165,7 +177,7 @@ class SiteActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) { consent(view, id); if (film) filmScript(view) else pilot(view) }
+            override fun onPageFinished(view: WebView, url: String) { consent(view, id); if (film) filmScript(view) else if (!tv) pilot(view) }
             // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -189,20 +201,21 @@ class SiteActivity : Activity() {
                 if (custom != null) { callback.onCustomViewHidden(); return }
                 custom = view; customCb = callback
                 root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                web.visibility = View.GONE; showBar()
+                web.visibility = View.GONE; if (ball) { cursor.film = true; view.requestFocus() } else showBar()
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             }
             override fun onHideCustomView() {
                 custom?.let { root.removeView(it) }
                 custom = null
                 customCb?.onCustomViewHidden(); customCb = null
-                web.visibility = View.VISIBLE; showBar()
+                web.visibility = View.VISIBLE; if (ball) { cursor.film = false; web.requestFocus() } else showBar()
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
             }
         }
         if (id == "youtube") keys = MediaKeys(this) { mediaKey(it) }
         if (film) Codecs.install(web)
         web.loadUrl(url)
+        if (ball) { showBar(); web.requestFocus(); cursor.show() }
     }
 
     @Deprecated("Deprecated in Java")
