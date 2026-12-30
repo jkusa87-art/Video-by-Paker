@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "video",
+  "title": "Całe Twoje Wideo by Paker",
+  "publisher": "PakerSoft.com",
+  "platform": "enigma2",
+  "version": "0.1.1-beta.1",
+  "channel": "beta",
+  "prerelease": true,
+  "hardwareVerified": false,
+  "releaseTag": "enigma2-v0.1.1-beta.1",
+  "releaseUrl": "https://github.com/jkusa87-art/Video-by-Paker/releases/tag/enigma2-v0.1.1-beta.1",
+  "packages": [
+    {
+      "pythonMajor": 2,
+      "pythonMinimum": "2.7",
+      "architecture": "all",
+      "packageName": "enigma2-plugin-extensions-pakervideo",
+      "filename": "enigma2-plugin-extensions-pakervideo_0.1.1-beta.1_py2_all.ipk",
+      "sha256": "cb30f435f86bfae5fcced2c608245c182ff16db6e42b98e83b9867998d83d9ba",
+      "downloadUrl": "https://github.com/jkusa87-art/Video-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakervideo_0.1.1-beta.1_py2_all.ipk"
+    },
+    {
+      "pythonMajor": 3,
+      "pythonMinimum": "3.5",
+      "architecture": "all",
+      "packageName": "enigma2-plugin-extensions-pakervideo",
+      "filename": "enigma2-plugin-extensions-pakervideo_0.1.1-beta.1_py3_all.ipk",
+      "sha256": "5079c6e2bc7fdef38e57f5e0aa5baf1c87e4b4e9f607440c34f05b8870c58d99",
+      "downloadUrl": "https://github.com/jkusa87-art/Video-by-Paker/releases/download/enigma2-v0.1.1-beta.1/enigma2-plugin-extensions-pakervideo_0.1.1-beta.1_py3_all.ipk"
+    }
+  ]
+}
