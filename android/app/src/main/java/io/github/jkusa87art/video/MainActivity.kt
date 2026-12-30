@@ -516,8 +516,9 @@ class MainActivity : Activity() {
             // ustawienie „Napisy domyślnie włączone” z programu obowiązuje też na stronie YouTube
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                web.evaluateJavascript("(()=>{try{return localStorage.getItem('paker-video-cc')==='true'}catch(e){return false}})()") { r ->
-                    if (!isDestroyed) startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", "youtube").putExtra("cc", r == "true"))
+                web.evaluateJavascript("(()=>{try{return (localStorage.getItem('paker-video-cc')==='true')+','+(parseInt(localStorage.getItem('paker-video-tvq'))||0)}catch(e){return 'false,0'}})()") { r ->
+                    val set = (r ?: "").trim('"').split(',')
+                    if (!isDestroyed) startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", "youtube").putExtra("cc", set[0] == "true").putExtra("quality", set.getOrNull(1)?.toIntOrNull() ?: 0))
                 }
             }
         }

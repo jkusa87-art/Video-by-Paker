@@ -47,10 +47,19 @@
     if (ccFor !== location.search) { ccFor = location.search; ccLeft = 5; }
     if (ccLeft > 0) { ccLeft--; try { if (p.setOption) p.setOption('captions', 'track', {}); } catch (e) { /* film bez napisów */ } }
   }
+  /* Jakość: YouTube na stronie zaczyna ostrożnie. Prosimy o obraz do pełnego HD (albo do jakości z ustawień programu), a gdy film kilka razy stanie, schodzimy niżej. */
+  var LEVELS = ['medium', 'large', 'hd720', 'hd1080'], top = Math.max(0, [360, 480, 720, 1080].indexOf(+window.pakerQ || 1080)), qFor = '', lastT = -1, stuck = 0, stops = 0;
+  function quality(p, v) {
+    if (qFor !== location.search) { qFor = location.search; lastT = -1; stuck = stops = 0; ask(p); }
+    if (v.paused || v.seeking || v.ended || !started) { lastT = -1; stuck = 0; return; }
+    if (lastT >= 0 && v.currentTime - lastT < 0.2) { if (++stuck === 2 && ++stops === 3 && !+window.pakerQ && top > 0) { top--; stops = 0; ask(p); } } else stuck = 0;
+    lastT = v.currentTime;
+  }
+  function ask(p) { try { if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(LEVELS[Math.max(0, top - 1)], LEVELS[top]); } catch (e) { /* YouTube dobierze jakość sam */ } }
   window.pakerFilm = function (k) {
     if (k === 'leave') { undo(); if (bar) bar.remove(); window.pakerFilm = null; return ''; }
     var v = wide(), p = box(), ad = !!(p && p.classList.contains('ad-showing')); if (!v) return '';
-    if (v.readyState > 0) { sound(p, v); captions(p); }
+    if (v.readyState > 0) { sound(p, v); captions(p); if (k === 'tick' && !ad) quality(p, v); }
     if (k !== 'tick') shown = Date.now() + 4000;
     if (k === 'ok') { var skip = ad && $('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern'); if (skip && skip.offsetWidth) skip.click(); else if (v.paused) v.play(); else v.pause(); }
     if (!ad && (k === 'left' || k === 'right') && isFinite(v.duration)) v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + (k === 'left' ? -10 : 10)));
