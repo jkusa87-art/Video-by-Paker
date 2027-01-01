@@ -29,7 +29,7 @@ adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.REA
 # 1. filmy → zakładka „Muzyka” na dole
 adb shell am start -W -n "$pkg/.MainActivity" >/dev/null; sleep 8; shot filmy
 # powitanie z wyborem języka ma animację, więc uiautomator go nie odczyta: dotykamy „Dalej” w znanym miejscu
-read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' '); adb shell input tap $((W / 2)) $((H * 877 / 1000)); sleep 4; shot poczatek
+read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' '); adb shell input tap $((W / 2)) $((H * 935 / 1000)); sleep 4; shot poczatek
 # etykieta „Music” jest też kategorią filmów u góry, więc szukamy tej z dolnego paska
 for n in $(seq 1 15); do dump; p=$(python3 -I - <<'PY'
 import re
