@@ -24,10 +24,12 @@ adb root >/dev/null; sleep 3; adb wait-for-device
 adb shell mkdir -p /sdcard/Music; adb push /tmp/Pierwszy.mp3 /tmp/Drugi.mp3 /sdcard/Music/ >/dev/null
 for n in 1 2 3 4 5 6; do adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null || true; sleep 3; adb shell content query --uri content://media/external/audio/media --projection title:is_music > /tmp/q.txt || true; [[ $(grep -c utwor /tmp/q.txt) == 2 ]] && break; done
 grep -c utwor /tmp/q.txt | grep -qx 2 || fail 'System nie widzi utworów testowych'
+adb shell wm size reset; adb shell am force-stop com.google.android.apps.nexuslauncher; adb shell input keyevent HOME; sleep 3 # pasek aplikacji po teście w szerokim oknie
 adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.READ_MEDIA_AUDIO; adb logcat -c
 # 1. filmy → zakładka „Muzyka” na dole
 adb shell am start -W -n "$pkg/.MainActivity" >/dev/null; sleep 8; shot filmy
-dump; spot '^(Next|Dalej)' >/dev/null && { tap '^(Next|Dalej)'; sleep 2; } # powitanie z wyborem języka
+# powitanie z wyborem języka ma animację, więc uiautomator go nie odczyta: dotykamy „Dalej” w znanym miejscu
+read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' '); adb shell input tap $((W / 2)) $((H * 877 / 1000)); sleep 4; shot poczatek
 # etykieta „Music” jest też kategorią filmów u góry, więc szukamy tej z dolnego paska
 for n in $(seq 1 15); do dump; p=$(python3 -I - <<'PY'
 import re
