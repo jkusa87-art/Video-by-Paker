@@ -449,6 +449,7 @@
   const ask0 = location.hash.slice(1), goTo = id => { if (id === 'mine') act.tab({ k: 'trk' }); else if (SV.some(s => s[0] === id)) { act.tab({ k: 'svc' }); openSvc(id); } };
   if (ask0) { history.replaceState(null, '', location.pathname); }
   P.on('open', goTo);
+  if (window.pakerMoved) setTimeout(() => toast(T('Przeniesiono listy i ulubione z programu Cała Twoja Muzyka.')), 1200);
   P.info().then(i => { info = i; ownSettings(); render(); if (ask0) goTo(ask0); else if (P.svcPlace && begin !== 'mine' && i.services[begin] === 'app') openSvc(begin); }); P.lib().then(l => { setLib(l); if (R) { fxApply(); R.state(); } });
   // Stan DRM jest znany dopiero po przygotowaniu Widevine, więc serwisy odświeżają się także po powrocie do okna.
   addEventListener('focus', () => P.info().then(i => { if (JSON.stringify(i) !== JSON.stringify(info)) { info = i; if (tab === 'svc') services(); } }));

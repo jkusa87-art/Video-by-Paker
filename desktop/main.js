@@ -22,7 +22,7 @@ const offline = u => typeof u === 'string' && u.split('?')[0] === OFFLINE;
 const trusted = e => !shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && S.mainPage(e.senderFrame.url);
 const retryTrusted = e => trusted(e) || (!shuttingDown && win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame && offline(e.senderFrame.url));
 
-const TITLES = { pl: 'Całe Twoje Wideo by Paker', en: 'All Your Video by Paker', de: 'Alle Ihre Videos by Paker', fr: 'Toutes vos vidéos by Paker', es: 'Todos tus vídeos by Paker', it: 'Tutti i tuoi video by Paker', pt: 'Todos os seus vídeos by Paker', nl: 'Al uw video’s by Paker', cs: 'Všechna vaše videa by Paker', sk: 'Všetky vaše videá by Paker', uk: 'Усі ваші відео by Paker', ru: 'Все ваши видео by Paker', tr: 'Tüm Videolarınız by Paker', zh: '您的全部视频 by Paker' };
+const TITLES = {"pl": "Całe Twoje Wideo i Muzyka by Paker", "en": "All Your Video and Music by Paker", "de": "Ihre ganzen Videos und Musik by Paker", "fr": "Toutes vos vidéos et votre musique by Paker", "es": "Todos tus vídeos y música by Paker", "it": "Tutti i tuoi video e musica by Paker", "pt": "Todos os seus vídeos e música by Paker", "nl": "Al uw video’s en muziek by Paker", "cs": "Všechna vaše videa a hudba by Paker", "sk": "Všetky vaše videá a hudba by Paker", "uk": "Усі ваші відео та музика by Paker", "ru": "Все ваши видео и музыка by Paker", "tr": "Tüm Videolarınız ve Müziğiniz by Paker", "zh": "您的全部视频和音乐 by Paker"};
 const title = () => TITLES[(app.getLocale() || 'en').slice(0, 2)] || TITLES.en;
 function external(value) {
   const u = S.httpsUrl(value); if (!u) return false;
@@ -43,6 +43,7 @@ function authFrom(argv) {
 function deliver(q) {
   if (shuttingDown || !q || !win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
+  const m = music.window(); if (music.front()) m.hide();
   win.show(); win.focus();
   if (!S.mainPage(win.webContents.getURL()) || win.webContents.isLoading()) { pending = {q, at:Date.now()}; return; }
   win.webContents.send('auth', q);
@@ -70,6 +71,14 @@ function filterSite(ses) {
   });
   filtered.add(ses);
 }
+// Druga sesja z pełną blokadą (YouTube Music). Silnik jest jeden, a jego wspólne uchwyty IPC rejestruje już sesja główna.
+const fullSessions = new Set();
+function fullFilter(ses, on) {
+  const same = ipcMain.handle, off = ipcMain.removeHandler;
+  ipcMain.handle = () => {}; ipcMain.removeHandler = () => {};
+  try { if (on) engine.enableBlockingInSession(ses); else engine.disableBlockingInSession(ses); } finally { ipcMain.handle = same; ipcMain.removeHandler = off; }
+}
+function syncFull() { for (const ses of fullSessions) if (engine && adblockEnabled !== engine.isBlockingEnabled(ses)) fullFilter(ses, adblockEnabled); }
 function syncAdblock() {
   if (!engine) return;
   const primary = session.defaultSession;
@@ -80,6 +89,7 @@ function syncAdblock() {
     else if (!adblockEnabled && engine.isBlockingEnabled(primary)) engine.disableBlockingInSession(primary);
   } else filterSite(primary);
   for (const w of siteWins.values()) if (!w.isDestroyed()) filterSite(w.webContents.session);
+  syncFull();
 }
 function setAdblockState(on) {
   adblockEnabled = !!on;
@@ -89,6 +99,7 @@ function setAdblockState(on) {
 }
 function installAdblock(next) {
   const primary = session.defaultSession;
+  if (engine && engine !== next) for (const ses of fullSessions) if (engine.isBlockingEnabled(ses)) fullFilter(ses, false);
   if (engine && engine !== next && engine.isBlockingEnabled(primary)) engine.disableBlockingInSession(primary);
   engine = next;
   syncAdblock();
@@ -238,9 +249,21 @@ function showYouTube(id, box) {
   yt.box = box; fitYouTube();
 }
 
+// Muzyka: druga część programu (muzyka/main.js) we własnym oknie, które zajmuje miejsce okna z filmami.
+const music = require('./muzyka/main.js')({
+  window: () => (!shuttingDown && win && !win.isDestroyed() ? win : null),
+  filter: ses => filterSite(ses), fullFilter: ses => { fullSessions.add(ses); syncFull(); },
+  adblock: () => adblockEnabled, setAdblock: on => setAdblockState(on),
+  look: async () => {
+    try { const o = await win.webContents.executeJavaScript("({lang:document.documentElement.lang,theme:localStorage.getItem('paker-theme')||''})"); return { lang: /^[a-z]{2}$/.test(o.lang) ? o.lang : '', theme: ['light', 'dark', 'system'].includes(o.theme) ? o.theme : '' }; }
+    catch { return { lang: '', theme: '' }; }
+  },
+});
+
 // Closing the main online window ends all owned service windows and their
 // playback. Minimization is intentionally left to the operating system.
 function closeOnlineWindows() {
+  music.quit();
   hideYouTube();
   for (const w of [...siteWins.values()]) if (!w.isDestroyed()) w.destroy();
   siteWins.clear();
@@ -352,7 +375,7 @@ else app.setAsDefaultProtocolClient(SCHEME);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   // A cold-start callback has no live authorization attempt and is ignored.
-  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (!shuttingDown && win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (e, argv) => { const q = authFrom(argv); if (q) deliver(q); else if (localLaunch(argv) && startLocalPlayer(argv.slice(1))) return; else if (!shuttingDown && music.window() && !win?.isVisible()) music.show(); else if (!shuttingDown && win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('open-url', (e, url) => { e.preventDefault(); deliver(authFrom([url])); });
   ipcMain.handle('open-external', (e, url) => trusted(e) && external(url));
   ipcMain.handle('open-brave', (e, url) => {
@@ -369,6 +392,7 @@ else {
   ipcMain.handle('youtube-show', (e, id, box) => { if (trusted(e) && (box === null || typeof box === 'object')) showYouTube(id, box); });
   ipcMain.handle('youtube-hide', e => { if (trusted(e)) hideYouTube(); });
   ipcMain.handle('open-site', (e, url, id) => { if (trusted(e) && typeof url === 'string' && typeof id === 'string') openSite(url, id); });
+  ipcMain.handle('open-music', (e, what) => { if (trusted(e)) return music.open(typeof what === 'string' ? what : ''); });
   ipcMain.handle('open-local', e => (trusted(e) || retryTrusted(e)) && startLocalPlayer());
   ipcMain.handle('set-consent', (e, m) => { if (!trusted(e) || !['reject', 'accept', 'ask'].includes(m)) return false; const o = readSettings(); o.consent = m; writeSettings(o); return true; });
   ipcMain.handle('get-adblock', e => trusted(e) && adblockEnabled);

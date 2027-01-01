@@ -6,3 +6,6 @@ android/app/build/
 android/local.properties
 art/frames/
 android/muzyka/build/
+desktop/muzyka/app/
+shots/
+node_modules

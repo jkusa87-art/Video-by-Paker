@@ -7,6 +7,8 @@
     <!-- muzyka z pamięci telefonu; pytanie pada dopiero po dotknięciu „Zezwól” -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- jednorazowe przejęcie list i ulubionych z osobnego programu Cała Twoja Muzyka -->
+    <queries><package android:name="io.github.jkusa87art.music" /></queries>
     <application>
         <!-- własne zadanie: powrót do filmów nie zamyka muzyki -->
         <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTask" android:theme="@style/PakerOkno"

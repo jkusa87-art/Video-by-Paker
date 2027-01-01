@@ -1,16 +1,463 @@
-name: Filmy i muzyka razem (test Android)
+# Plik pochodny od release.yml: wydanie testowe z gałęzi „razem”
+name: Filmy i muzyka razem (wydanie testowe)
 on:
   push:
     branches: ['razem']
 permissions:
   contents: read
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      release: ${{ steps.ver.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(node -p "require('./desktop/package.json').version")
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -F "?: '$v'" android/app/build.gradle
+          grep -F "!define VERSION \"$v\"" desktop/installer/video.nsi
+          publish=true
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "release=$publish" >> "$GITHUB_OUTPUT"
+      - name: Test native security policy and parsers
+        run: |
+          node desktop/test-security.cjs
+          node desktop/test-ads.cjs
+          cmp desktop/consent.js android/app/src/main/assets/consent.js
+          for f in desktop/*.js; do node --check "$f"; done
+  desktop-linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build AppImage
+        shell: bash
+        working-directory: desktop
+        run: |
+          git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          node test-build-deps.cjs
+          node desktop-test-engine.cjs
+          npx --no-install install-electron
+          npm run dist -- --publish never
+      - uses: actions/checkout@v4
+        with: { repository: jkusa87-art/jkusa87-art.github.io, path: strona, sparse-checkout: wideo }
+      - name: Filmy i muzyka w jednym programie
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg xvfb >/dev/null
+          npm install --no-save --no-audit --no-fund playwright-core@1.56
+          xvfb-run -a node tests/razem.mjs desktop/node_modules/electron/dist/electron strona desktop
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: desktop/dist/Video-Linux.AppImage, if-no-files-found: error }
+  dvd-fixture:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Author original unencrypted DVD video
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dvdauthor ffmpeg
+          mkdir -p "$RUNNER_TEMP/paker-dvd"
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=720x576:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000:duration=5 -t 5 -target pal-dvd "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -t "$RUNNER_TEMP/paker-dvd.mpg"
+          VIDEO_FORMAT=PAL dvdauthor -o "$RUNNER_TEMP/paker-dvd" -T
+          test -f "$RUNNER_TEMP/paker-dvd/VIDEO_TS/VIDEO_TS.IFO"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd/
+          if-no-files-found: error
+  desktop-windows:
+    needs: [version, dvd-fixture]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build app folder
+        shell: bash
+        working-directory: desktop
+        run: |
+          git config --global url.https://github.com/.insteadOf ssh://git@github.com/
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          node test-build-deps.cjs
+          node desktop-test-engine.cjs
+          npx --no-install install-electron
+          npx --no-install electron test-adblock-runtime.cjs
+          npm run dist:win -- --publish never
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build native offline player
+        shell: pwsh
+        run: |
+          dotnet publish desktop/native/PakerPlayer.csproj -c Release -r win-x64 --self-contained true -o desktop/dist/win-unpacked/player
+          if ($LASTEXITCODE -ne 0) { throw "Native player build failed" }
+          $dir = Resolve-Path desktop/dist/win-unpacked/player
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlc.dll)) { throw "Missing bundled libVLC" }
+          if (!(Get-ChildItem $dir -Recurse -Filter libvlccore.dll)) { throw "Missing bundled libVLCCore" }
+          # The LGPL package intentionally omits GPL DVD navigation/read plugins.
+          # Copy only the matching official x64 DVD plugins, never an arbitrary DLL.
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $dvdPackage = Join-Path $cache 'videolan.libvlc.windows.gpl/3.0.24/build/x64'
+          $vlcDlls = @(Get-ChildItem $dir -Recurse -Filter libvlc.dll -File)
+          $vlc64 = @($vlcDlls | Where-Object { $_.FullName -match '[\\/](win7?-)?x64[\\/]' })
+          if ($vlc64.Count -eq 1) { $vlcRoot = $vlc64[0].Directory.FullName }
+          elseif ($vlcDlls.Count -eq 1) { $vlcRoot = $vlcDlls[0].Directory.FullName }
+          else { throw "Cannot identify one x64 LibVLC runtime" }
+          $access = Join-Path $vlcRoot 'plugins/access'
+          if (!(Test-Path $access)) { throw "LibVLC access plugin folder missing" }
+          foreach ($dll in @('libdvdnav_plugin.dll','libdvdread_plugin.dll')) {
+            $source = @(Get-ChildItem $dvdPackage -Recurse -Filter $dll -File)
+            if ($source.Count -ne 1) { throw "Missing or ambiguous official DVD plugin $dll" }
+            Copy-Item $source[0].FullName (Join-Path $access $dll) -Force
+            if (!(Test-Path (Join-Path $access $dll))) { throw "Missing packaged DVD plugin $dll" }
+          }
+          if (!(Get-ChildItem $dir -Recurse -Filter 'libdvdnav_plugin.dll')) { throw "Missing DVD navigation plugin" }
+          if (!(Get-ChildItem $dir -Recurse -Filter '*cdda*')) { throw "Missing audio CD plugin" }
+          Copy-Item desktop/native/THIRD-PARTY.txt $dir
+          $licenses = Join-Path $dir 'licenses/videolan'
+          New-Item -ItemType Directory -Force $licenses | Out-Null
+          Copy-Item desktop/native/licenses/* $licenses
+          foreach ($n in @('VLC-GPL-2.0.txt','VLC-LGPL-2.1.txt','VLC-AUTHORS.txt')) { if (!(Test-Path (Join-Path $licenses $n))) { throw "Missing license notice $n" } }
+          $cache = Join-Path $env:USERPROFILE '.nuget/packages'
+          $pkgs = @('libvlcsharp/3.10.2','libvlcsharp.winforms/3.10.2','videolan.libvlc.windows/3.0.24','videolan.libvlc.windows.gpl/3.0.24')
+          foreach ($runtime in @('microsoft.netcore.app.runtime.win-x64','microsoft.windowsdesktop.app.runtime.win-x64')) {
+            if (Test-Path (Join-Path $cache $runtime)) {
+              foreach ($v in Get-ChildItem (Join-Path $cache $runtime) -Directory) { $pkgs += "$runtime/$($v.Name)" }
+            }
+          }
+          foreach ($pkg in $pkgs) {
+            $dest = Join-Path $dir ('licenses/' + $pkg.Replace('/','-'))
+            New-Item -ItemType Directory -Force $dest | Out-Null
+            Get-ChildItem (Join-Path $cache $pkg) -Recurse -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE|THIRD.?PARTY)' } | ForEach-Object {
+              $rel = $_.FullName.Substring((Join-Path $cache $pkg).Length).TrimStart('\','/')
+              $to = Join-Path $dest $rel
+              New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+              Copy-Item $_.FullName $to
+            }
+          }
+      - name: Audit native package dependencies
+        shell: pwsh
+        run: |
+          dotnet list desktop/native/PakerPlayer.csproj package --vulnerable --include-transitive --format json > native-audit.json
+          if ($LASTEXITCODE -ne 0) { throw "Native dependency audit failed" }
+          $report = Get-Content native-audit.json -Raw | ConvertFrom-Json
+          $issues = @()
+          foreach ($project in $report.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($pkg in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                if ($null -ne $pkg) { foreach ($v in $pkg.vulnerabilities) { $issues += [pscustomobject]@{package=$pkg.id; severity=$v.severity; advisory=$v.advisoryurl} } }
+              }
+            }
+          }
+          $issues | Format-Table
+          if ($issues | Where-Object { $_.severity -in @('High','Critical') }) { throw "High or critical NuGet vulnerability" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: authored-dvd
+          path: ${{ runner.temp }}/paker-dvd
+      - name: Decode original unencrypted DVD folder
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $dvd = Join-Path $env:RUNNER_TEMP 'paker-dvd'
+          if (!(Test-Path (Join-Path $dvd 'VIDEO_TS/VIDEO_TS.IFO'))) { throw "Authored DVD fixture missing" }
+          $proc = Start-Process $exe -ArgumentList @('--smoke-dvd', ('"' + $dvd + '"')) -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "DVD navigation/decode test failed: $($proc.ExitCode)" }
+      - name: Test native player on generated media
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress; if ($LASTEXITCODE -ne 0) { throw "ffmpeg unavailable" } }
+          $p = Join-Path $env:RUNNER_TEMP 'Paker media tests'
+          New-Item -ItemType Directory -Force $p | Out-Null
+          function Encode($name, $arguments) {
+            & ffmpeg -hide_banner -loglevel error -y @arguments (Join-Path $p $name)
+            if ($LASTEXITCODE -ne 0) { throw "Could not generate $name" }
+          }
+          Encode 'audio.wav' @('-f','lavfi','-i','sine=frequency=440:duration=4')
+          Encode 'audio.flac' @('-i',(Join-Path $p 'audio.wav'))
+          Encode 'audio.mp3' @('-i',(Join-Path $p 'audio.wav'),'-c:a','libmp3lame')
+          $video = @('-f','lavfi','-i','testsrc2=size=320x240:rate=25','-i',(Join-Path $p 'audio.wav'),'-t','4')
+          Encode 'film.mp4' ($video + @('-c:v','libx264','-c:a','aac'))
+          Encode 'film.avi' ($video + @('-c:v','mpeg4','-c:a','libmp3lame'))
+          Encode 'film.vob' ($video + @('-c:v','mpeg2video','-c:a','ac3','-f','vob'))
+          Encode 'film.mkv' ($video + @('-c:v','libx265','-c:a','aac'))
+          Encode 'film-av1.mkv' ($video + @('-c:v','libaom-av1','-cpu-used','8','-c:a','aac'))
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          foreach ($f in Get-ChildItem $p -File) {
+            $proc = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f.FullName + '"')) -PassThru -Wait
+            if ($proc.ExitCode -ne 0) { throw "Playback test failed: $($f.Name), exit $($proc.ExitCode)" }
+            Write-Host "Playback passed: $($f.Name)"
+          }
+      - name: Verify native minimize and close lifecycle
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path desktop/dist/win-unpacked/player/PakerPlayer.exe
+          $sample = Join-Path $env:RUNNER_TEMP 'Paker media tests/audio.wav'
+          $proc = Start-Process $exe -ArgumentList @('--smoke-lifecycle', ('"' + $sample + '"')) -PassThru
+          if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw "Native window did not close" }
+          if ($proc.ExitCode -ne 0) { throw "Native minimize/play/close probe failed: $($proc.ExitCode)" }
+          Write-Host "Native minimize continues playback and close exits"
+      - uses: actions/checkout@v4
+        with: { repository: jkusa87-art/jkusa87-art.github.io, path: strona, sparse-checkout: wideo }
+      - name: Filmy i muzyka w jednym programie
+        shell: bash
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56
+          ELECTRON=desktop/node_modules/electron/dist/electron.exe node tests/razem.mjs "desktop/dist/win-unpacked/Video by Paker.exe" strona
+      - name: Build installer (NSIS)
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          node desktop/installer/generate-uninstall.js
+          if ($LASTEXITCODE -ne 0) { throw "manifest failed" }
+          Push-Location desktop\installer
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$env:VERSION /DSRCDIR=..\dist\win-unpacked video.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Pop-Location
+          Copy-Item "desktop\installer\Video-Setup-$env:VERSION.exe" Video-Windows.exe
+          Copy-Item Video-Windows.exe "Video-Setup-$env:VERSION.exe"
+      - name: Install, verify associations and uninstall
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = Resolve-Path Video-Windows.exe
+          $previous = gh release view --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0) { throw "Cannot resolve previous Windows release" }
+          $oldDir = Join-Path $env:RUNNER_TEMP 'previous-video'
+          New-Item -ItemType Directory -Force $oldDir | Out-Null
+          gh release download $previous --pattern Video-Windows.exe --dir $oldDir
+          if ($LASTEXITCODE -ne 0) { throw "Cannot download previous installer" }
+          $oldInstall = Start-Process (Join-Path $oldDir 'Video-Windows.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($oldInstall.ExitCode -ne 0) { throw "Previous installation failed" }
+          $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent installation failed" }
+          $dir = Join-Path $env:ProgramFiles 'Video by Paker'
+          $exe = Join-Path $dir 'player/PakerPlayer.exe'
+          if (!(Test-Path $exe)) { throw "Missing installed player" }
+          $reg = Get-Item 'HKLM:\Software\Classes\PakerVideo.Media\shell\open\command'
+          if ($reg.GetValue('') -ne ('"' + $exe.Replace('/','\') + '" "%1"')) { throw "File activation command mismatch" }
+          $caps = Get-Item 'HKLM:\Software\Paker\Video\Capabilities\FileAssociations'
+          foreach ($ext in @('.mp4','.avi','.vob','.mp3','.flac')) {
+            if ($caps.GetValue($ext) -ne 'PakerVideo.Media') { throw "Association absent: $ext" }
+          }
+          # Menedżer uses DisplayIcon as the installed executable. Validate the actual launch path, not only decoder smoke CLI.
+          $registered = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerVideo').DisplayIcon.Split(',')[0].Trim('"')
+          if ($registered -ne $exe.Replace('/','\')) { throw "Manager launch target mismatch: $registered" }
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class PakerWindowProbe {
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hwnd, uint msg, UIntPtr wParam, IntPtr lParam);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+            private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+            [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
+            [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+            public static bool IsOnlineWindow(IntPtr hwnd, uint pid) {
+              uint owner;
+              if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || GetWindowThreadProcessId(hwnd, out owner) == 0 || owner != pid) return false;
+              var cls = new StringBuilder(256);
+              var title = new StringBuilder(256);
+              GetClassName(hwnd, cls, cls.Capacity);
+              GetWindowText(hwnd, title, title.Capacity);
+              return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) &&
+                (title.ToString() == "All Your Video and Music by Paker" || title.ToString() == "Całe Twoje Wideo i Muzyka by Paker");
+            }
+            [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr param);
+            public static string DescribeWindows(uint pid) {
+              var result = new StringBuilder();
+              EnumWindows((hwnd, param) => {
+                uint owner;
+                GetWindowThreadProcessId(hwnd, out owner);
+                if (owner != pid || !IsWindowVisible(hwnd)) return true;
+                var title = new StringBuilder(2048);
+                GetWindowText(hwnd, title, title.Capacity);
+                result.AppendLine("Window: " + title);
+                EnumChildWindows(hwnd, (child, data) => {
+                  var value = new StringBuilder(4096);
+                  GetWindowText(child, value, value.Capacity);
+                  if (value.Length > 0) result.AppendLine(value.ToString());
+                  return true;
+                }, IntPtr.Zero);
+                return true;
+              }, IntPtr.Zero);
+              return result.ToString();
+            }
+            [DllImport("kernel32.dll", SetLastError=true)] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+            [DllImport("kernel32.dll", SetLastError=true)] private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+            [DllImport("kernel32.dll", SetLastError=true)] private static extern bool GetExitCodeProcess(IntPtr handle, out uint exitCode);
+            [DllImport("kernel32.dll", SetLastError=true)] private static extern bool CloseHandle(IntPtr handle);
+            public static uint CloseOnlineAndWait(IntPtr hwnd, uint pid, uint milliseconds) {
+              // Hold a real process handle before sending WM_CLOSE, so the exit
+              // code remains available even when Windows removes the process.
+              IntPtr handle = OpenProcess(0x00101000, false, pid); // SYNCHRONIZE | QUERY_LIMITED_INFORMATION
+              if (handle == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+              try {
+                if (!IsOnlineWindow(hwnd, pid)) throw new InvalidOperationException("Online window identity changed");
+                if (!PostMessage(hwnd, 0x0010, UIntPtr.Zero, IntPtr.Zero))
+                  throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                uint wait = WaitForSingleObject(handle, milliseconds);
+                if (wait == 258) throw new TimeoutException("Online hub did not terminate after WM_CLOSE");
+                if (wait != 0) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                uint code;
+                if (!GetExitCodeProcess(handle, out code))
+                  throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                return code;
+              } finally { CloseHandle(handle); }
+            }
+            public static IntPtr FindOnlineWindow(uint pid) {
+              IntPtr found = IntPtr.Zero;
+              EnumWindows((hwnd, param) => {
+                if (!IsOnlineWindow(hwnd, pid)) return true;
+                found = hwnd;
+                return false;
+              }, IntPtr.Zero);
+              return found;
+            }
+          }
+          '@
+          function Wait-VisiblePlayer($process) {
+            for ($i=0; $i -lt 100; $i++) {
+              Start-Sleep -Milliseconds 200
+              $process.Refresh()
+              if ($process.HasExited) { throw "Player exited before showing window: $($process.ExitCode)" }
+              $h = $process.MainWindowHandle
+              if ($h -ne 0 -and [PakerWindowProbe]::IsWindowVisible($h)) {
+                $c = [Text.StringBuilder]::new(256)
+                [void][PakerWindowProbe]::GetClassName($h,$c,$c.Capacity)
+                if ($c.ToString() -like 'WindowsForms*') { return }
+              }
+            }
+            throw "Player did not show a visible WinForms window"
+          }
+          function Wait-OnlineWindow {
+            for ($i=0; $i -lt 240; $i++) {
+              Start-Sleep -Milliseconds 250
+              foreach ($p in @(Get-Process 'Video by Paker' -ErrorAction SilentlyContinue)) {
+                $p.Refresh()
+                if ($p.Path -ne (Join-Path $dir 'Video by Paker.exe')) { continue }
+                $h = [PakerWindowProbe]::FindOnlineWindow([uint32]$p.Id)
+                if ($h -ne [IntPtr]::Zero) {
+                  $script:onlineHwnd = $h
+                  $readyLogs = @("Video by Paker","video-by-paker") | ForEach-Object { Join-Path $env:APPDATA "$_/startup.log" } | Where-Object { (Test-Path $_) -and (Get-Item $_).LastWriteTimeUtc -ge $p.StartTime.ToUniversalTime().AddSeconds(-1) -and (Select-String -Path $_ -Pattern "^online hub DOM verified$" -Quiet) }
+                  if (!$readyLogs) { continue }
+                  Write-Host "Verified titled online window and rendered hub DOM: pid=$($p.Id) hwnd=$h path=$($p.Path)"
+                  return $p
+                }
+              }
+            }
+            Get-Process "Video by Paker",PakerPlayer -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,MainWindowHandle,MainWindowTitle | Format-Table | Out-Host
+          foreach ($n in @("Video by Paker","video-by-paker")) { $log = Join-Path $env:APPDATA "$n/startup.log"; if (Test-Path $log) { Get-Content $log } }
+          throw "Original online window did not appear"
+          }
+          function Close-OnlineWindow($process) {
+            $process.Refresh()
+            $h = $script:onlineHwnd
+            if ($process.HasExited -or ![PakerWindowProbe]::IsOnlineWindow($h,[uint32]$process.Id)) {
+              foreach ($n in @("Video by Paker","video-by-paker")) {
+                $log = Join-Path $env:APPDATA "$n/startup.log"
+                if (Test-Path $log) { Get-Content $log | Out-Host }
+              }
+              throw "Original verified online window no longer visible (pid=$($process.Id) hwnd=$h)"
+            }
+            Write-Host "Sending WM_CLOSE to visible online window: pid=$($process.Id) hwnd=$h path=$($process.Path)"
+            # Send the ordinary system close message to the verified window,
+            # rather than relying on a previously cached Process main handle.
+            try {
+              $exitCode = [PakerWindowProbe]::CloseOnlineAndWait($h,[uint32]$process.Id,20000)
+              if ($exitCode -ne 0) { throw "Online hub exit code: $exitCode" }
+              Write-Host "Online hub closed normally with OS exit code $exitCode"
+            } catch {
+              Write-Host ([PakerWindowProbe]::DescribeWindows([uint32]$process.Id))
+              Get-Process "Video by Paker" -ErrorAction SilentlyContinue | Select-Object Id,Path,MainWindowHandle,MainWindowTitle,Responding | Format-Table | Out-Host
+              throw
+            } finally {
+              foreach ($n in @("Video by Paker","video-by-paker")) {
+                $log = Join-Path $env:APPDATA "$n/startup.log"
+                if (Test-Path $log) { Get-Content $log | Out-Host }
+              }
+            }
+          }
+          $app = Start-Process $registered -WorkingDirectory (Split-Path $registered) -PassThru
+          $online = $null
+          $child = $null
+          try {
+            $online = Wait-OnlineWindow
+            Write-Host "Manager launch target restored original online window"
+            # The explicit local mode must show the native window without replacing the online hub.
+            $launcher = Join-Path $dir 'Video by Paker.exe'
+            $request = Start-Process $launcher -ArgumentList '--local' -WorkingDirectory $dir -PassThru
+            for ($i=0; $i -lt 100 -and !$child; $i++) { Start-Sleep -Milliseconds 200; $child = Get-Process PakerPlayer -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $app.Id } | Select-Object -First 1 }
+            if (!$child) { throw "Local command did not start native player" }
+            Wait-VisiblePlayer $child
+            if ($online.HasExited) { throw "Opening local player closed online hub" }
+            if (!$child.CloseMainWindow() -or !$child.WaitForExit(15000)) { throw "Local player did not close normally" }
+            Close-OnlineWindow $online
+            Write-Host "Online hub preserved while native player opens and closes"
+          } finally {
+            if ($child -and !$child.HasExited) { $child.Kill() }
+            if ($online -and !$online.HasExited) { $online.Kill() }
+            if (!$app.HasExited) { $app.Kill() }
+          }
+          # Historical Electron shortcut still opens the online hub by default.
+          $shell = Start-Process (Join-Path $dir 'Video by Paker.exe') -WorkingDirectory $dir -PassThru
+          $online = $null
+          try {
+            $online = Wait-OnlineWindow
+            Close-OnlineWindow $online
+            Write-Host "Legacy launcher opened original online hub"
+          } finally { if ($online -and !$online.HasExited) { $online.Kill() }; if (!$shell.HasExited) { $shell.Kill() } }
+          $f = Join-Path $env:RUNNER_TEMP 'Paker media tests/film.vob'
+          $probe = Start-Process $exe -ArgumentList @('--smoke-test', ('"' + $f + '"')) -Wait -PassThru
+          if ($probe.ExitCode -ne 0) { throw "Installed runtime failed" }
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          $common = [Environment]::GetFolderPath('CommonDesktopDirectory')
+          $owned = Join-Path $desktop 'Wideo by Paker CI owned.lnk'
+          $unrelated = Join-Path $desktop 'Wideo by Paker CI unrelated.lnk'
+          $public = Join-Path $common 'All Your Video by Paker.lnk'
+          if (Test-Path (Join-Path $common 'Video by Paker.lnk')) { throw "Old-name shortcut left after update" }
+          $wsh = New-Object -ComObject WScript.Shell
+          $link = $wsh.CreateShortcut($owned)
+          $link.TargetPath = $registered
+          $link.Description = 'Paker Manager shortcut: video'
+          $link.Save()
+          $link = $wsh.CreateShortcut($unrelated)
+          $link.TargetPath = "$env:WINDIR\notepad.exe"
+          $link.Description = 'Paker Manager shortcut: video'
+          $link.Save()
+          if (!(Test-Path $owned) -or !(Test-Path $public)) { throw "Shortcut fixture missing" }
+          $un = Start-Process (Join-Path $dir 'Odinstaluj.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path 'HKLM:\Software\Classes\PakerVideo.Media')) { throw "Uninstall verification failed" }
+          if ((Test-Path $owned) -or (Test-Path $public) -or !(Test-Path $unrelated)) { throw "Shortcut cleanup or ownership test failed" }
+          Remove-Item $unrelated
+          Write-Host "Owned user/common shortcuts removed; unrelated shortcut preserved"
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "Video-*.exe", if-no-files-found: error }
   android:
-    permissions:
-      contents: write
+    needs: version
     runs-on: ubuntu-latest
     env:
-      APP_VERSION: 2.9.0
+      APP_VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,7 +473,7 @@ jobs:
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PAKER_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          REQUIRE_SIGNING: true
+          REQUIRE_SIGNING: ${{ needs.version.outputs.release }}
         run: |
           set -euo pipefail
           if [[ -n "$KS" && -n "$PAKER_KS_PASS" ]]; then
@@ -39,11 +486,11 @@ jobs:
           fi
       - name: Build APK
         working-directory: android
-        run: gradle :muzyka:testReleaseUnitTest assembleRelease --no-daemon -PverName=2.9.0 -PverCode=20900
+        run: gradle :muzyka:testReleaseUnitTest assembleRelease --no-daemon
       - name: Check APK and previous signature
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUIRE_SIGNING: true
+          REQUIRE_SIGNING: ${{ needs.version.outputs.release }}
         shell: bash
         run: |
           set -euo pipefail
@@ -81,6 +528,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Verify Android launch after signed update
         timeout-minutes: 28
+        env:
+          MUSIC_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -122,6 +571,7 @@ jobs:
           "$adb_bin" shell settings put global transition_animation_scale 0
           "$adb_bin" shell settings put global animator_duration_scale 0
           bash android/test-startup.sh
+          GH_TOKEN="$MUSIC_TOKEN" gh release download -R jkusa87-art/Music-by-Paker --pattern Music-Android.apk --dir stara-muzyka
           bash android/test-muzyka.sh
       - if: always()
         uses: actions/upload-artifact@v4
@@ -130,12 +580,29 @@ jobs:
         with: { name: android, path: Video-Android.apk, if-no-files-found: error }
       - if: always()
         run: rm -f "$RUNNER_TEMP/paker.keystore"
-      - name: Wydanie testowe (obok zwykłych, nie jako najnowsze)
+  publish:
+    needs: [version, desktop-linux, desktop-windows, android]
+    if: needs.version.outputs.release == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: dist }
+      - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        shell: bash
         run: |
           set -euo pipefail
-          tag="test-$APP_VERSION"
-          if gh release view "$tag" >/dev/null 2>&1; then echo 'Wydanie testowe już jest'; exit 1; fi
-          sha256sum Video-Android.apk > SHA256SUMS.txt
-          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "All Your Video and Music by Paker $APP_VERSION (test)" --notes-file RELEASE-TEST.md Video-Android.apk SHA256SUMS.txt
+          tag="test-$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Wydanie $tag już jest"; exit 1; fi
+          cd dist; rm -f Video-Setup-*.exe; zip -j -9 Video-Windows.zip Video-Windows.exe; rm Video-Windows.exe
+          sha256sum Video-Windows.zip Video-Android.apk Video-Linux.AppImage > SHA256SUMS.txt; cd ..
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "All Your Video and Music by Paker $VERSION (test)" --notes-file RELEASE-TEST.md dist/*

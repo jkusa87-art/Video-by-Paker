@@ -1,7 +1,15 @@
-## Całe Twoje Wideo i Muzyka by Paker 2.9.0 – wersja testowa na Androida i Android TV
+## Całe Twoje Wideo i Muzyka by Paker 2.9.1 – wersja testowa: Windows, Linux, Android i Android TV
 
-Filmy i muzyka w jednym programie. Zaczyna się od YouTube, a YouTube Music jest zaraz pod nim w menu serwisów. Dalej są serwisy wideo i muzyczne, Audius oraz filmy i muzyka z urządzenia. Muzyka z urządzenia i z Audius gra dalej po przejściu do filmów i przy zgaszonym ekranie; YouTube i YouTube Music wtedy milkną, bo zasady YouTube nie pozwalają grać w tle. Wersja testowa instaluje się jako aktualizacja programu Całe Twoje Wideo. Listy i ulubione z osobnego programu Cała Twoja Muzyka jeszcze się nie przenoszą, więc na razie go nie usuwaj.
+Filmy i muzyka w jednym programie, teraz także na komputerze. Zaczyna się od YouTube, a zakładka „Muzyka” otwiera YouTube Music, pozostałe serwisy muzyczne, Audius i własne pliki. Zakładka „Wideo” wraca do filmów, a własna muzyka gra dalej. YouTube i YouTube Music wtedy milkną.
 
-## All Your Video and Music by Paker 2.9.0 – test version for Android and Android TV
+Listy, ulubione i ustawienia z osobnego programu Cała Twoja Muzyka przechodzą same przy pierwszym wejściu w „Muzyka”. Na Androidzie najpierw zaktualizuj tamten program do 0.7.3 i raz go otwórz, a na komputerze go zamknij. W serwisach na komputerze trzeba zalogować się jeszcze raz.
 
-Videos and music in one app. It starts with YouTube, with YouTube Music right below it in the services menu, followed by video and music services, Audius, and videos and music on the device. Music from the device and Audius keeps playing when you go back to videos and with the screen off; YouTube and YouTube Music go quiet then, because YouTube’s rules do not allow background playback. The test version installs as an update of All Your Video. Playlists and favourites from the separate All Your Music app are not moved yet, so keep that app for now.
+Wersja testowa instaluje się jako aktualizacja programu Całe Twoje Wideo.
+
+## All Your Video and Music by Paker 2.9.1 – test version: Windows, Linux, Android and Android TV
+
+Videos and music in one app, now also on computers. It starts with YouTube, and the “Music” tab opens YouTube Music, the other music services, Audius and your own files. The “Video” tab goes back to videos while your own music keeps playing. YouTube and YouTube Music go quiet then.
+
+Playlists, favourites and settings from the separate All Your Music app move over by themselves the first time you open “Music”. On Android, first update that app to 0.7.3 and open it once; on a computer, close it. On computers you need to sign in to the services again.
+
+The test version installs as an update of All Your Video.

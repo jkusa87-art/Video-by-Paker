@@ -42,6 +42,8 @@ class MusicService : MediaSessionService() {
         }
         /** Ile razy zagrał utwór, miesiącami. Zostaje na tym urządzeniu. */
         fun plays(c: Context): String = prefs(c).getString("plays", "{}") ?: "{}"
+        /** Licznik z osobnego programu, tylko gdy tutaj nic jeszcze nie grało. */
+        fun takePlays(c: Context, json: String) { if (plays(c) == "{}" && json.startsWith("{")) prefs(c).edit().putString("plays", json).apply() }
         /** Timer snu działa także przy zamkniętym oknie. */
         fun sleep(minutes: Int) { live?.timer(minutes) }
 

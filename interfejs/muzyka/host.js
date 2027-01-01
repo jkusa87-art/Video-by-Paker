@@ -12,13 +12,7 @@
   async function lyricsOf(blob, lrc) {
     const m = await parser();
     if (lrc && lrc.size < 1e6) { const r = m.parseLrc(m.decode(new Uint8Array(await lrc.arrayBuffer()))); if (r.sync || r.text) return r; }
-    try {
-      for (const y of ((await m.parseBlob(blob, { duration: false, skipCovers: true })).common || {}).lyrics || []) {
-        if (y.syncText && y.syncText.length && y.syncText[0].timestamp !== undefined) return { sync: y.syncText.map(k => ({ t: k.timestamp / 1000, x: m.str(k.text) })) };
-        const r = m.parseLrc(typeof y === 'string' ? y : y.text || ''); if (r.sync || r.text) return r;
-      }
-    } catch { /* plik bez tekstu */ }
-    return null;
+    try { return m.lyricsOf((await m.tags(blob)).lyrics); } catch { return null; }
   }
   /* listy M3U: utwór z listy to ten, którego ścieżka zgadza się od końca w największej liczbie części */
   const parts = p => p.replace(/\\/g, '/').split('/').filter(x => x && x !== '.' && x !== '..').map(x => x.normalize('NFC').toLowerCase());
@@ -98,13 +92,12 @@
   }
   const granted = async (h, wanted) => { try { return await h.queryPermission({ mode: 'read' }) === 'granted' || (wanted && await h.requestPermission({ mode: 'read' }) === 'granted'); } catch { return false; } };
   async function readTrack(id, path, f, old) {
-    if (old && old.mtime === f.lastModified && old.size === f.size && (!old.cover || arts.has(old.cover))) return old;
-    const t = { id, path, mtime: f.lastModified, size: f.size, title: f.name.replace(/\.[^.]*$/, ''), artist: '', album: '', aartist: '', no: 0, disc: 0, year: 0, dur: 0, cover: '', gain: 0 };
+    const rd = await parser().then(m => m.READ, () => 0);
+    if (old && old.rd === rd && old.mtime === f.lastModified && old.size === f.size && (!old.cover || arts.has(old.cover))) return old;
+    const t = { id, path, mtime: f.lastModified, size: f.size, title: f.name.replace(/\.[^.]*$/, ''), artist: '', album: '', aartist: '', no: 0, disc: 0, year: 0, dur: 0, cover: '', gain: 0, rd };
     try {
-      const m = await parser(), r = await m.parseBlob(f, { duration: false }), c = r.common || {}, pic = c.picture && c.picture[0];
-      t.title = m.str(c.title) || t.title; t.artist = m.str(c.artist); t.album = m.str(c.album); t.aartist = m.str(c.albumartist) || t.artist;
-      t.no = (c.track && c.track.no) || 0; t.disc = (c.disk && c.disk.no) || 0; t.year = c.year || 0; t.dur = Math.round((r.format && r.format.duration) || 0); t.gain = m.gainOf(c);
-      if (pic && pic.data && pic.data.length < 12e6 && /^image\/(jpe?g|png|webp)$/i.test(pic.format)) { const h = (await sha(pic.data)).slice(0, 20), b = new Blob([pic.data], { type: pic.format }); if (!arts.has(h)) { art(h, b); await tx('art', 1, s => s.put(b, h)).catch(() => {}); } t.cover = h; }
+      const m = await parser(), pic = m.fill(t, await m.tags(f, { okladka: true }));
+      if (pic) { const h = (await sha(pic.data)).slice(0, 20), b = new Blob([pic.data], { type: pic.type }); if (!arts.has(h)) { art(h, b); await tx('art', 1, s => s.put(b, h)).catch(() => {}); } t.cover = h; }
     } catch { /* bez tagów */ }
     return t;
   }
@@ -156,7 +149,7 @@
     trackUrl(id) { if (!urls.has(id)) { while (urls.size > 1) { const [k, u] = urls.entries().next().value; URL.revokeObjectURL(u); urls.delete(k); } /* dwa naraz: płynne przejście */ const f = files.get(id); if (!f) return ''; urls.set(id, URL.createObjectURL(f)); } return urls.get(id); },
     openUrl: u => window.open(u, '_blank', 'noopener'), openService: id => window.open(URLS[id], '_blank', 'noopener'),
     async lyrics(id) { const t = lib.find(x => x.id === id), f = files.get(id); return f && t ? lyricsOf(f, lrcs.get(t.path.replace(/\.[^.]*$/, '').toLowerCase())) : null; },
-    async quality(id) { const f = files.get(id); if (!f) return null; const m = await parser(); return m.qualityOf((await m.parseBlob(f, { duration: false, skipCovers: true })).format); },
+    async quality(id) { const f = files.get(id); if (!f) return null; const m = await parser(); return m.qualityOf(await m.tags(f)); },
     importList: () => importList(lib),
     async exportList(name, ids) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m3u(ids, lib)], { type: 'audio/x-mpegurl' })); a.download = safe(name); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); return true; } };
   (async () => {

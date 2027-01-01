@@ -1,14 +1,14 @@
 {
   "name": "video-by-paker",
-  "version": "2.3.0",
+  "version": "2.9.1",
   "description": "All Your Video by Paker — YouTube, serwisy wideo i własne pliki",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --linux AppImage",
-    "dist:win": "electron-builder --win dir"
+    "start": "node sync.js && electron .",
+    "dist": "node sync.js && electron-builder --linux AppImage",
+    "dist:win": "node sync.js && electron-builder --win dir"
   },
   "devDependencies": {
     "electron": "github:castlabs/electron-releases#v45.5.0+wvcus",
@@ -27,11 +27,12 @@
       "icon.png",
       "build/icon.png",
       "security.js",
-      "adblock-baseline.txt"
+      "adblock-baseline.txt",
+      "muzyka/**/*"
     ],
     "protocols": [
       {
-        "name": "All Your Video by Paker",
+        "name": "All Your Video and Music by Paker",
         "schemes": [
           "paker-video"
         ]

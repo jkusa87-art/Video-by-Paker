@@ -55,6 +55,13 @@ jobs:
           node desktop-test-engine.cjs
           npx --no-install install-electron
           npm run dist -- --publish never
+      - uses: actions/checkout@v4
+        with: { repository: jkusa87-art/jkusa87-art.github.io, path: strona, sparse-checkout: wideo }
+      - name: Filmy i muzyka w jednym programie
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg xvfb >/dev/null
+          npm install --no-save --no-audit --no-fund playwright-core@1.56
+          xvfb-run -a node tests/razem.mjs desktop/node_modules/electron/dist/electron strona desktop
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: desktop/dist/Video-Linux.AppImage, if-no-files-found: error }
   dvd-fixture:
@@ -211,6 +218,13 @@ jobs:
           if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw "Native window did not close" }
           if ($proc.ExitCode -ne 0) { throw "Native minimize/play/close probe failed: $($proc.ExitCode)" }
           Write-Host "Native minimize continues playback and close exits"
+      - uses: actions/checkout@v4
+        with: { repository: jkusa87-art/jkusa87-art.github.io, path: strona, sparse-checkout: wideo }
+      - name: Filmy i muzyka w jednym programie
+        shell: bash
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1.56
+          ELECTRON=desktop/node_modules/electron/dist/electron.exe node tests/razem.mjs "desktop/dist/win-unpacked/Video by Paker.exe" strona
       - name: Build installer (NSIS)
         shell: pwsh
         env:
@@ -273,7 +287,7 @@ jobs:
               GetClassName(hwnd, cls, cls.Capacity);
               GetWindowText(hwnd, title, title.Capacity);
               return cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) &&
-                (title.ToString() == "All Your Video by Paker" || title.ToString() == "Całe Twoje Wideo by Paker");
+                (title.ToString() == "All Your Video and Music by Paker" || title.ToString() == "Całe Twoje Wideo i Muzyka by Paker");
             }
             [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr param);
             public static string DescribeWindows(uint pid) {
@@ -478,7 +492,7 @@ jobs:
           fi
       - name: Build APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: gradle :muzyka:testReleaseUnitTest assembleRelease --no-daemon
       - name: Check APK and previous signature
         env:
           GH_TOKEN: ${{ github.token }}
@@ -519,7 +533,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Verify Android launch after signed update
-        timeout-minutes: 18
+        timeout-minutes: 28
+        env:
+          MUSIC_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -561,6 +577,8 @@ jobs:
           "$adb_bin" shell settings put global transition_animation_scale 0
           "$adb_bin" shell settings put global animator_duration_scale 0
           bash android/test-startup.sh
+          GH_TOKEN="$MUSIC_TOKEN" gh release download -R jkusa87-art/Music-by-Paker --pattern Music-Android.apk --dir stara-muzyka
+          bash android/test-muzyka.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: android-screens, path: /tmp/site-*.png, if-no-files-found: ignore }

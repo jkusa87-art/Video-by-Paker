@@ -37,7 +37,7 @@ import java.util.concurrent.Executors
 
 /** Cała Twoja Muzyka by Paker – ten sam interfejs co na komputerze (folder shared/), zapisany w programie. Gra MusicService. */
 class MainActivity : Activity() {
-    private companion object { const val HOST = "appassets.androidplatform.net"; const val PAGE = "https://$HOST/assets/muzyka/index.html"; const val PERM = 1; const val PICK = 2; const val SAVE = 3 }
+    private companion object { const val HOST = "appassets.androidplatform.net"; const val PAGE = "https://$HOST/assets/muzyka/index.html"; const val OLD = "io.github.jkusa87art.music"; const val PERM = 1; const val PICK = 2; const val SAVE = 3 }
 
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
@@ -183,6 +183,13 @@ class MainActivity : Activity() {
         }
         /** Jeden program z filmami: powrót oraz wspólny język i wygląd. */
         @JavascriptInterface fun video() { ui.post { this@MainActivity.video() } }
+        /** Listy, ulubione i ustawienia z osobnego programu Cała Twoja Muzyka (od 0.7.3), podpisanego tym samym kluczem. */
+        @JavascriptInterface fun moved(): String = try {
+            if (packageManager.checkSignatures(packageName, OLD) != android.content.pm.PackageManager.SIGNATURE_MATCH) "" else {
+                val o = JSONObject(contentResolver.openInputStream(Uri.parse("content://$OLD.przenies/dane"))!!.use { it.readBytes() }.toString(Charsets.UTF_8))
+                MusicService.takePlays(this@MainActivity, o.optString("plays")); o.getJSONObject("page").toString()
+            }
+        } catch (_: Exception) { "" } // brak starego programu albo jeszcze nie zapisał danych
         @JavascriptInterface fun shared(): String = getSharedPreferences("local", MODE_PRIVATE).let { s -> JSONObject().put("lang", s.getString("lang", "") ?: "").put("theme", if (!s.contains("dark")) "" else if (s.getBoolean("dark", true)) "dark" else "light").toString() }
         @JavascriptInterface fun version(): String = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         @JavascriptInterface fun allowed() = Library.allowed(this@MainActivity)

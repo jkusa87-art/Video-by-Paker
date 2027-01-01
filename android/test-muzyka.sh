@@ -26,6 +26,14 @@ for n in 1 2 3 4 5 6; do adb shell content call --uri content://media/ --method 
 grep -c utwor /tmp/q.txt | grep -qx 2 || fail 'System nie widzi utworów testowych'
 adb shell wm size reset; adb shell am force-stop com.google.android.apps.nexuslauncher; adb shell input keyevent HOME; sleep 3 # pasek aplikacji po teście w szerokim oknie
 adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.READ_MEDIA_AUDIO; adb logcat -c
+# 0. osobny program Cała Twoja Muzyka: serduszko przy utworze, wyjście z okna zapisuje dane do przeniesienia
+old=io.github.jkusa87art.music; moved=0
+if [[ -f stara-muzyka/Music-Android.apk ]]; then
+  adb install stara-muzyka/Music-Android.apk >/dev/null; adb shell pm grant "$old" android.permission.READ_MEDIA_AUDIO
+  adb shell am start -W -n "$old/.MainActivity" >/dev/null; sleep 20; read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
+  adb shell input tap $((W * 187 / 1000)) $((H * 158 / 1000)); sleep 3; tap '^Songs'; sleep 2; shot stara; tap 'Add to favou?rites'; sleep 1; shot serce; adb shell input keyevent HOME; sleep 3
+  adb shell cat "/data/data/$old/files/przenies.json" | grep -q 'mu-fav' || fail 'Stary program nie zapisał danych'; moved=1
+fi
 # 1. filmy → zakładka „Muzyka” na dole
 adb shell am start -W -n "$pkg/.MainActivity" >/dev/null; sleep 8; shot filmy
 # powitanie z wyborem języka ma animację, więc uiautomator go nie odczyta: dotykamy „Dalej” w znanym miejscu
@@ -47,6 +55,7 @@ echo "Muzyka: $p"; adb shell input tap $p; on 'music.MainActivity'; sleep 12; sh
 # 2. własne pliki
 adb shell am start -W -n "$mus" --es open mine >/dev/null; tap '^Drugi utwor'; sleep 3; shot gra
 for n in $(seq 1 15); do adb logcat -d -s PakerMusic:V > /tmp/m.log; grep -q 'Playing m' /tmp/m.log && break; sleep 2; done; grep -q 'Playing m' /tmp/m.log || fail 'Utwór z telefonu nie gra'
+if [[ $moved == 1 ]]; then tap 'Remove from favou?rites'; shot przeniesione; tap 'Add to favou?rites'; echo 'Ulubione przeszły ze starego programu'; fi
 # 3. powrót do filmów: muzyka gra dalej, a program się nie zamyka
 tap '^(Video|Wideo)\|'; on 'video/.MainActivity'; sleep 2; shot powrot; session || fail 'Muzyka ucichła po powrocie do filmów'
 adb shell input keyevent HOME; sleep 3; session || fail 'Muzyka nie gra w tle'
