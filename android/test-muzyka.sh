@@ -31,7 +31,9 @@ old=io.github.jkusa87art.music; moved=0
 if [[ -f stara-muzyka/Music-Android.apk ]]; then
   adb install stara-muzyka/Music-Android.apk >/dev/null; adb shell pm grant "$old" android.permission.READ_MEDIA_AUDIO
   adb shell am start -W -n "$old/.MainActivity" >/dev/null; sleep 20; read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
-  adb shell input tap $((W * 187 / 1000)) $((H * 158 / 1000)); sleep 3; tap '^Songs'; sleep 2; shot stara; tap '(^|[|])Add to favou?rites'; sleep 1; shot serce; adb shell input keyevent HOME; sleep 3
+  adb shell input tap $((W * 187 / 1000)) $((H * 158 / 1000)); sleep 3; tap '^Songs'; sleep 2; shot stara; dump
+  p=$(spot '^Drugi utwor') || fail 'Stary program nie pokazuje utworów'; adb shell input tap $((W * 903 / 1000)) "${p#* }"; sleep 1; shot serce # wiersz jest dla systemu jednym przyciskiem, serduszko ma z prawej
+  adb shell input keyevent HOME; sleep 3
   adb shell cat "/data/data/$old/files/przenies.json" | grep -q 'mu-fav' || fail 'Stary program nie zapisał danych'; moved=1
 fi
 # 1. filmy → zakładka „Muzyka” na dole
@@ -55,7 +57,7 @@ echo "Muzyka: $p"; adb shell input tap $p; on 'music.MainActivity'; sleep 12; sh
 # 2. własne pliki
 adb shell am start -W -n "$mus" --es open mine >/dev/null; tap '^Drugi utwor'; sleep 3; shot gra
 for n in $(seq 1 15); do adb logcat -d -s PakerMusic:V > /tmp/m.log; grep -q 'Playing m' /tmp/m.log && break; sleep 2; done; grep -q 'Playing m' /tmp/m.log || fail 'Utwór z telefonu nie gra'
-if [[ $moved == 1 ]]; then tap '(^|[|])Remove from favou?rites'; shot przeniesione; tap '(^|[|])Add to favou?rites'; echo 'Ulubione przeszły ze starego programu'; fi
+if [[ $moved == 1 ]]; then dump; spot '^Drugi utwor.*Remove from favou' >/dev/null || { grep -o 'text="[^"]*utwor[^"]*"' /tmp/u.xml; fail 'Ulubione nie przeszły ze starego programu'; }; echo 'Ulubione przeszły ze starego programu'; fi
 # 3. powrót do filmów: muzyka gra dalej, a program się nie zamyka
 tap '^(Video|Wideo)\|'; on 'video/.MainActivity'; sleep 2; shot powrot; session || fail 'Muzyka ucichła po powrocie do filmów'
 adb shell input keyevent HOME; sleep 3; session || fail 'Muzyka nie gra w tle'
