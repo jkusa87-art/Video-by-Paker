@@ -128,6 +128,7 @@ Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, T
 - Obraz w obrazie na Androidzie: przycisk pod filmem, a po wyjściu z aplikacji w trakcie odtwarzania film automatycznie przechodzi do małego okna.
 - Widżet na ekran główny Androida: miniatura, tytuł i przyciski; odtwarzanie włącza film w małym oknie. Dodawanie: przytrzymaj ikonę programu, „Dodaj widżet”.
 - Wygaszony ekran: filmy z urządzenia grają dalej jako sam dźwięk (obraz nie jest dekodowany), z przyciskami na ekranie blokady. YouTube zatrzymuje się, bo jego zasady zabraniają odtwarzania w tle.
+- „Słuchaj w YouTube Music” otwiera utwór w oficjalnej aplikacji, a „Tryb oszczędny” (telefon) przyciemnia ekran i zostawia mały, niezasłonięty odtwarzacz na czarnym tle.
 - Blokada reklam (Windows/Linux) korzysta z tych samych list co uBlock Origin i Brave, w tym z najświeższych poprawek na reklamy YouTube; listy odświeżają się co 12 godzin. Włączysz ją i wyłączysz w ustawieniach (⚙).
 - Serwisy mają ikony pobierane na żywo z ich własnych stron (nic nie jest zapisane w programie); gdy się nie wczytają, widać literę.
 - Android TV: ikona w menu telewizora, obsługa pilotem (strzałki, OK, wstecz, klawisze multimedialne), wyraźne zaznaczenie. Na telewizorze logujesz się kodem: telewizor pokazuje kod, a Ty wpisujesz go na telefonie lub komputerze na google.com/device.

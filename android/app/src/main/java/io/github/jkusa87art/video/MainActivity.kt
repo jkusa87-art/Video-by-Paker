@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                loaded = false; pageGeneration++
+                loaded = false; pageGeneration++; dim(false)
                 if (!SecurityPolicy.main(url) && url != "https://$ASSETS/assets/offline.html") {
                     view.stopLoading(); view.loadUrl("https://$ASSETS/assets/offline.html")
                 }
@@ -450,6 +450,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Utwór w oficjalnej aplikacji YouTube Music (to ona decyduje, co gra przy zgaszonym ekranie); bez niej – Sklep Play. */
+    private fun openYouTubeMusic(id: String) {
+        if (!Now.VIDEO_ID.matches(id)) return
+        runOnUiThread {
+            val app = "com.google.android.apps.youtube.music"
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/watch?v=$id")).setPackage(app)) }
+            catch (e: ActivityNotFoundException) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$app"))) } catch (e2: ActivityNotFoundException) { openExternal("https://music.youtube.com/watch?v=$id") }
+            }
+        }
+    }
+
+    private fun dim(on: Boolean) {
+        window.attributes = window.attributes.apply { screenBrightness = if (on) 0.01f else android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+    }
+
     /** Systemowe „Prześlij ekran” (odbicie ekranu na telewizor z Chromecastem). */
     private fun openCastSettings() {
         runOnUiThread {
@@ -479,6 +495,8 @@ class MainActivity : Activity() {
                     "setWatching" -> bridge.setWatching(args.getBoolean(0))
                     "setNow" -> bridge.setNow(args.getString(0), args.optString(1), args.optString(2))
                     "openYouTubeApp" -> bridge.openYouTubeApp(args.getString(0))
+                    "openYouTubeMusic" -> bridge.openYouTubeMusic(args.getString(0))
+                    "saver" -> bridge.saver(args.getBoolean(0))
                     "openCastSettings" -> bridge.openCastSettings()
                     "openSite" -> bridge.openSite(args.getString(0), args.getString(1))
                     "openYouTubePage" -> bridge.openYouTubePage(args.getString(0))
@@ -504,7 +522,7 @@ class MainActivity : Activity() {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
               const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}, musicFiles: ${isTv() && musicFiles() != null}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow','voice','openMusicFiles']) api[m] = (...args) => call(m,...args);
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openYouTubeMusic','saver','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow','voice','openMusicFiles']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()
@@ -535,6 +553,11 @@ class MainActivity : Activity() {
         } } }
 
         fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
+
+        fun openYouTubeMusic(id: String) = this@MainActivity.openYouTubeMusic(id)
+
+        /** Tryb oszczędny: najsłabsze podświetlenie tylko w tym oknie, bez pasków systemowych. Ekran podtrzymuje sam grający film. */
+        fun saver(on: Boolean) { runOnUiThread { if (!isDestroyed && !this@MainActivity.isTv()) { dim(on); hideBars(on) } } }
 
         fun openCastSettings() = this@MainActivity.openCastSettings()
 
