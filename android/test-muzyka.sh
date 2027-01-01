@@ -2,8 +2,9 @@
 # Muzyka we wspólnym programie: przejście z filmów, lista z pamięci telefonu, granie w tle i po powrocie do filmów.
 set -euo pipefail
 pkg=io.github.jkusa87art.video; mus="$pkg/io.github.jkusa87art.music.MainActivity"
-fail() { adb exec-out screencap -p > /tmp/site-muzyka-fail.png || true; adb logcat -d -b crash | tail -40; adb logcat -d -s PakerMusic:V PakerVideo:V AndroidRuntime:E | tail -40; echo "$1"; exit 1; }
-shot() { adb exec-out screencap -p > "/tmp/site-muzyka-$1.png" || true; }
+fail() { shot blad; adb logcat -d -b crash | tail -40; adb logcat -d -s PakerMusic:V PakerVideo:V AndroidRuntime:E | tail -40; echo "$1"; exit 1; }
+# podgląd ekranu także w dzienniku
+shot() { adb exec-out screencap -p > "/tmp/site-muzyka-$1.png" || true; ffmpeg -v error -y -i "/tmp/site-muzyka-$1.png" -vf scale=300:-1 -q:v 9 /tmp/s.jpg || true; echo "EKRAN $1 $(base64 -w0 /tmp/s.jpg)"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1 || true; }
 spot() { python3 -I -c '
 import re, sys
@@ -26,6 +27,7 @@ grep -c utwor /tmp/q.txt | grep -qx 2 || fail 'System nie widzi utworów testowy
 adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.READ_MEDIA_AUDIO; adb logcat -c
 # 1. filmy → zakładka „Muzyka” na dole
 adb shell am start -W -n "$pkg/.MainActivity" >/dev/null; sleep 8; shot filmy
+dump; spot '^(Next|Dalej)' >/dev/null && { tap '^(Next|Dalej)'; sleep 2; } # powitanie z wyborem języka
 # etykieta „Music” jest też kategorią filmów u góry, więc szukamy tej z dolnego paska
 for n in $(seq 1 15); do dump; p=$(python3 -I - <<'PY'
 import re
@@ -39,7 +41,7 @@ if best: print((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)
 PY
 ) || p=; [[ -n "$p" ]] && break; sleep 2; done
 [[ -n "$p" ]] || fail 'Brak zakładki Muzyka'
-adb shell input tap $p; on 'music.MainActivity'; sleep 12; shot ytmusic; echo 'Zakładka Muzyka otwiera muzykę'
+echo "Muzyka: $p"; adb shell input tap $p; on 'music.MainActivity'; sleep 12; shot ytmusic; echo 'Zakładka Muzyka otwiera muzykę'
 # 2. własne pliki
 adb shell am start -W -n "$mus" --es open mine >/dev/null; tap '^Drugi utwor'; sleep 3; shot gra
 for n in $(seq 1 15); do adb logcat -d -s PakerMusic:V > /tmp/m.log; grep -q 'Playing m' /tmp/m.log && break; sleep 2; done; grep -q 'Playing m' /tmp/m.log || fail 'Utwór z telefonu nie gra'
