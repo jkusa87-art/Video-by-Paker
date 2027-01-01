@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Muzyka</string>
+    <string name="mw_about">Okładka, utwór i przyciski</string>
+    <string name="mw_empty">Dotknij, aby wybrać muzykę</string>
+    <string name="mw_do_play">Odtwórz</string>
+    <string name="mw_do_pause">Pauza</string>
+    <string name="mw_do_prev">Poprzedni utwór</string>
+    <string name="mw_do_next">Następny utwór</string>
+    <string name="mw_add">Dodaj widżet muzyki</string>
+</resources>

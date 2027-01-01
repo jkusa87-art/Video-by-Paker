@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Müzik</string>
+    <string name="mw_about">Kapak, şarkı ve düğmeler</string>
+    <string name="mw_empty">Müzik seçmek için dokunun</string>
+    <string name="mw_do_play">Oynat</string>
+    <string name="mw_do_pause">Duraklat</string>
+    <string name="mw_do_prev">Önceki şarkı</string>
+    <string name="mw_do_next">Sonraki şarkı</string>
+    <string name="mw_add">Müzik widget’ı ekle</string>
+</resources>

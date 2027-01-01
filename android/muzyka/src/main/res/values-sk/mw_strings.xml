@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Hudba</string>
+    <string name="mw_about">Obal, skladba a tlačidlá</string>
+    <string name="mw_empty">Ťuknutím vyberiete hudbu</string>
+    <string name="mw_do_play">Prehrať</string>
+    <string name="mw_do_pause">Pozastaviť</string>
+    <string name="mw_do_prev">Predchádzajúca skladba</string>
+    <string name="mw_do_next">Ďalšia skladba</string>
+    <string name="mw_add">Pridať widget hudby</string>
+</resources>

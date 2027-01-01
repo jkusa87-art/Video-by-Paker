@@ -5,4 +5,9 @@
             <extra android:name="act" android:value="pin" />
         </intent>
     </shortcut>
+    <shortcut android:shortcutId="widgetMusic" android:enabled="true" android:icon="@drawable/ic_music" android:shortcutShortLabel="@string/mw_add" android:shortcutLongLabel="@string/mw_add">
+        <intent android:action="paker.widget.pinmusic" android:targetPackage="io.github.jkusa87art.video" android:targetClass="io.github.jkusa87art.video.WidgetActivity">
+            <extra android:name="act" android:value="pinmusic" />
+        </intent>
+    </shortcut>
 </shortcuts>

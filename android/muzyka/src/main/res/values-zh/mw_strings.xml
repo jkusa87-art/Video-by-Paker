@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">音乐</string>
+    <string name="mw_about">封面、歌曲和按钮</string>
+    <string name="mw_empty">点按选择音乐</string>
+    <string name="mw_do_play">播放</string>
+    <string name="mw_do_pause">暂停</string>
+    <string name="mw_do_prev">上一首</string>
+    <string name="mw_do_next">下一首</string>
+    <string name="mw_add">添加音乐小组件</string>
+</resources>

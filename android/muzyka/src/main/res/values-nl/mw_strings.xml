@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Muziek</string>
+    <string name="mw_about">Hoes, nummer en knoppen</string>
+    <string name="mw_empty">Tik om muziek te kiezen</string>
+    <string name="mw_do_play">Afspelen</string>
+    <string name="mw_do_pause">Pauze</string>
+    <string name="mw_do_prev">Vorig nummer</string>
+    <string name="mw_do_next">Volgend nummer</string>
+    <string name="mw_add">Muziekwidget toevoegen</string>
+</resources>

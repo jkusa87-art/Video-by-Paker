@@ -47,6 +47,23 @@ class MusicService : MediaSessionService() {
         /** Timer snu działa także przy zamkniętym oknie. */
         fun sleep(minutes: Int) { live?.timer(minutes) }
 
+        /** Zamiast numeru utworu: ostatnia kolejka, w miejscu, w którym się zatrzymała (▶ na widżecie). */
+        const val LAST = "last"
+        @Volatile var playing = false
+            private set
+        private fun last(c: Context): JSONObject? = try { JSONObject(prefs(c).getString("queue", "") ?: "").takeIf { it.getJSONArray("list").length() > 0 } } catch (_: Exception) { null }
+        /** Grany albo ostatnio grany utwór: {id, title, artist, art}. */
+        fun now(c: Context): JSONObject? = last(c)?.let { it.optJSONArray("list")?.optJSONObject(it.optInt("at")) }
+        private fun saved(c: Context): MediaSession.MediaItemsWithStartPosition? {
+            val o = last(c) ?: return null; val a = o.getJSONArray("list"); val out = ArrayList<MediaItem>(); var at = 0
+            for (i in 0 until a.length()) {
+                val x = a.optJSONObject(i) ?: continue; val m = item(x.optString("id")) ?: continue; if (i == o.optInt("at")) at = out.size
+                // lista utworów może jeszcze nie być wczytana, więc opis bierzemy z zapisu
+                out.add(m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setTitle(x.optString("title")).setArtist(x.optString("artist")).apply { x.optString("art").let { if (it.isNotEmpty()) setArtworkUri(android.net.Uri.parse(it)) } }.build()).build())
+            }
+            return if (out.isEmpty()) null else MediaSession.MediaItemsWithStartPosition(out, at, o.optLong("pos"))
+        }
+
         fun item(id: String): MediaItem? {
             Library.stream(id)?.let { u ->
                 val m = MediaMetadata.Builder().setIsPlayable(true).setIsBrowsable(false)
@@ -84,6 +101,9 @@ class MusicService : MediaSessionService() {
                 // przy zgaszonym ekranie utwór z internetu potrzebuje także Wi-Fi
                 player.setWakeMode(if (i != null && Library.stream(i.mediaId) != null) C.WAKE_MODE_NETWORK else C.WAKE_MODE_LOCAL)
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) { heard = 0; counted = false } }
+            override fun onEvents(p: Player, e: Player.Events) {
+                if (e.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_IS_PLAYING_CHANGED)) { playing = p.isPlaying; keepSoon() }
+            }
             override fun onPlayerError(e: PlaybackException) { // uszkodzony plik nie zatrzymuje całej listy
                 android.util.Log.w("PakerMusic", "Playback error " + e.errorCodeName)
                 if (++failures < 5 && player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare() }
@@ -95,6 +115,8 @@ class MusicService : MediaSessionService() {
             // Sterownik przekazuje tylko numery utworów; adres i opis dopisujemy tutaj.
             override fun onAddMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
                 Futures.immediateFuture(items.mapNotNull { item(it.mediaId) }.toMutableList())
+            override fun onSetMediaItems(s: MediaSession, c: MediaSession.ControllerInfo, items: MutableList<MediaItem>, index: Int, position: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+                (if (items.singleOrNull()?.mediaId == LAST) saved(this@MusicService) else null)?.let { Futures.immediateFuture(it) } ?: super.onSetMediaItems(s, c, items, index, position)
         }).build()
         live = this
         sound(); effects(); meter.postDelayed(tick, STEP)
@@ -145,6 +167,22 @@ class MusicService : MediaSessionService() {
         p.volume = if (eq == null) 1f else 10.0.pow(-maxOf(0.0, g.max()) / 20).toFloat()
     }
 
+    /** Kolejka dla widżetu i wznowienia po zamknięciu programu; przy długiej liście 300 utworów wokół granego. */
+    private val keeper = Runnable { keep() }
+    private fun keepSoon() { meter.removeCallbacks(keeper); meter.postDelayed(keeper, 250) }
+    private fun keep() {
+        val p = session?.player ?: return; val n = p.mediaItemCount
+        if (n > 0) {
+            val at = p.currentMediaItemIndex; val from = (at - 150).coerceIn(0, maxOf(0, n - 300)); val a = JSONArray(); val live = p.mediaMetadata
+            for (i in from until minOf(n, from + 300)) {
+                val m = p.getMediaItemAt(i); val d = if (i == at) live else m.mediaMetadata
+                a.put(JSONObject().put("id", m.mediaId).put("title", d.title?.toString().orEmpty()).put("artist", d.artist?.toString().orEmpty()).put("art", d.artworkUri?.toString().orEmpty()))
+            }
+            prefs(this).edit().putString("queue", JSONObject().put("list", a).put("at", at - from).put("pos", p.currentPosition.coerceAtLeast(0)).toString()).apply()
+        }
+        MusicWidget.refresh(this)
+    }
+
     private fun timer(minutes: Int) {
         clock.removeCallbacksAndMessages(null)
         if (minutes in 1..600) clock.postDelayed({ session?.player?.pause() }, minutes * 60_000L)
@@ -155,6 +193,7 @@ class MusicService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) { val p = session?.player; if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf() }
 
     override fun onDestroy() {
+        playing = false; keep()
         live = null; meter.removeCallbacksAndMessages(null); clock.removeCallbacksAndMessages(null); eq?.release(); eq = null
         session?.run { player.release(); release() }; session = null
         super.onDestroy()

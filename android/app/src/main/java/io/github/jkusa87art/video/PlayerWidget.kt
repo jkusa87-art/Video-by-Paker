@@ -61,7 +61,7 @@ class WidgetActivity : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val act = intent.getStringExtra("act") ?: "open"
-        if (act == "pin") { pin(); finish(); return }
+        if (act == "pin" || act == "pinmusic") { pin(if (act == "pin") PlayerWidget::class.java else io.github.jkusa87art.music.MusicWidget::class.java); finish(); return }
         val item = Now.item(this); val live = Now.keys
         Log.i("PakerVideo", "Widget $act, player " + if (live != null) "open" else "closed")
         when {
@@ -77,9 +77,9 @@ class WidgetActivity : Activity() {
     }
 
     /** Skrót pod ikoną programu (przytrzymanie): system pyta, czy dodać widżet do ekranu głównego. */
-    private fun pin() {
+    private fun pin(which: Class<out AppWidgetProvider>) {
         if (Build.VERSION.SDK_INT < 26) return
-        try { if (!AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, PlayerWidget::class.java), null, null)) Log.w("PakerVideo", "Launcher cannot add widgets") }
+        try { if (!AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, which), null, null)) Log.w("PakerVideo", "Launcher cannot add widgets") }
         catch (e: RuntimeException) { Log.w("PakerVideo", "Widget could not be added", e) }
     }
 

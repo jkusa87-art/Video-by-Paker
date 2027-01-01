@@ -65,5 +65,23 @@ adb shell dumpsys activity services "$pkg" | grep -q 'isForeground=true' || fail
 adb shell input keyevent KEYCODE_MEDIA_NEXT; for n in $(seq 1 10); do sleep 1; session || true; grep -q 'description=Pierwszy utwor' /tmp/ms.txt && break; done; grep -q 'description=Pierwszy utwor' /tmp/ms.txt || fail 'Nie przeszło do następnego utworu'
 # 4. Wstecz z muzyki wraca do filmów
 adb shell am start -W -n "$mus" >/dev/null; sleep 2; adb shell input keyevent KEYCODE_BACK; on 'video/.MainActivity'
+# 5. widżet muzyki na ekranie głównym: dodanie, następny utwór, pauza, a po zamknięciu programu przez system wznowienie tej samej kolejki
+wspot() { python3 -I -c '
+import re, sys
+m = re.search(r"resource-id=\"[^\"]*/" + sys.argv[1] + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", open("/tmp/u.xml", encoding="utf-8").read())
+if not m: sys.exit(1)
+a = [int(x) for x in m.groups()]; print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)' "$1"; }
+wtap() { dump; p=$(wspot "$1") || fail "Na widżecie nie ma: $1"; adb shell input tap $p; }
+quiet() { for n in $(seq 1 10); do sleep 1; session || return 0; done; return 1; }
+loud() { for n in $(seq 1 20); do sleep 1; session && return 0; done; return 1; }
+adb shell input keyevent HOME; sleep 2; adb shell am start -n "$pkg/.WidgetActivity" --es act pinmusic >/dev/null; tap '^(Add automatically|Add to home screen|Add to Home screen|Add)[|]'; sleep 3; adb shell input keyevent HOME; sleep 2
+for n in 1 2 3 4; do dump; wspot mw_play >/dev/null && break; adb shell input swipe $((W * 9 / 10)) $((H / 2)) $((W / 10)) $((H / 2)) 200; sleep 2; done; shot widzet
+wspot mw_play >/dev/null || { cat /tmp/u.xml; fail 'Widżetu muzyki nie ma na ekranie głównym'; }
+spot '^(Pierwszy|Drugi) utwor' >/dev/null || fail 'Widżet nie pokazuje utworu'
+session || { wtap mw_play; loud || fail 'Widżet nie włącza muzyki'; }
+was=$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1); wtap mw_next; for n in $(seq 1 10); do sleep 1; session || true; [[ "$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1)" != "$was" ]] && break; done; [[ "$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1)" != "$was" ]] || fail 'Widżet nie przechodzi do następnego utworu'
+was=$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1); wtap mw_play; quiet || fail 'Widżet nie zatrzymuje muzyki'; sleep 1; shot widzet-pauza
+adb shell "kill -9 \$(pidof $pkg)" || true; sleep 4; wtap mw_play; loud || fail 'Widżet nie wznawia muzyki po zamknięciu programu'
+[[ "$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1)" == "$was" ]] || { grep description /tmp/ms.txt; fail "Po wznowieniu gra inny utwór niż $was"; }; echo 'Widżet muzyki: OK'
 adb logcat -d -b crash > /tmp/c.log; if grep -Fq "Process: $pkg" /tmp/c.log; then cat /tmp/c.log; exit 1; fi
 echo 'Filmy i muzyka w jednym programie: OK'

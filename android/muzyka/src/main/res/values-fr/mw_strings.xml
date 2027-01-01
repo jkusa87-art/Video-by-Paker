@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Musique</string>
+    <string name="mw_about">Pochette, titre et boutons</string>
+    <string name="mw_empty">Touchez pour choisir la musique</string>
+    <string name="mw_do_play">Lecture</string>
+    <string name="mw_do_pause">Pause</string>
+    <string name="mw_do_prev">Titre précédent</string>
+    <string name="mw_do_next">Titre suivant</string>
+    <string name="mw_add">Ajouter le widget musique</string>
+</resources>

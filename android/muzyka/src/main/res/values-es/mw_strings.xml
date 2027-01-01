@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Música</string>
+    <string name="mw_about">Carátula, canción y botones</string>
+    <string name="mw_empty">Toca para elegir música</string>
+    <string name="mw_do_play">Reproducir</string>
+    <string name="mw_do_pause">Pausa</string>
+    <string name="mw_do_prev">Canción anterior</string>
+    <string name="mw_do_next">Canción siguiente</string>
+    <string name="mw_add">Añadir widget de música</string>
+</resources>

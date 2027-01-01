@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Музыка</string>
+    <string name="mw_about">Обложка, песня и кнопки</string>
+    <string name="mw_empty">Коснитесь, чтобы выбрать музыку</string>
+    <string name="mw_do_play">Воспроизвести</string>
+    <string name="mw_do_pause">Пауза</string>
+    <string name="mw_do_prev">Предыдущая песня</string>
+    <string name="mw_do_next">Следующая песня</string>
+    <string name="mw_add">Добавить виджет музыки</string>
+</resources>

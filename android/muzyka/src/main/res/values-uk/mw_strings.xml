@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mw_name">Музика</string>
+    <string name="mw_about">Обкладинка, пісня та кнопки</string>
+    <string name="mw_empty">Торкніться, щоб вибрати музику</string>
+    <string name="mw_do_play">Відтворити</string>
+    <string name="mw_do_pause">Пауза</string>
+    <string name="mw_do_prev">Попередня пісня</string>
+    <string name="mw_do_next">Наступна пісня</string>
+    <string name="mw_add">Додати віджет музики</string>
+</resources>
