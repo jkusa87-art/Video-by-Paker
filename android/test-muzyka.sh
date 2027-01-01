@@ -48,11 +48,11 @@ echo "Muzyka: $p"; adb shell input tap $p; on 'music.MainActivity'; sleep 12; sh
 adb shell am start -W -n "$mus" --es open mine >/dev/null; tap '^Drugi utwor'; sleep 3; shot gra
 for n in $(seq 1 15); do adb logcat -d -s PakerMusic:V > /tmp/m.log; grep -q 'Playing m' /tmp/m.log && break; sleep 2; done; grep -q 'Playing m' /tmp/m.log || fail 'Utwór z telefonu nie gra'
 # 3. powrót do filmów: muzyka gra dalej, a program się nie zamyka
-tap '^(Video|Wideo)\|'; on 'video.MainActivity'; sleep 2; shot powrot; session || fail 'Muzyka ucichła po powrocie do filmów'
+tap '^(Video|Wideo)\|'; on 'video/.MainActivity'; sleep 2; shot powrot; session || fail 'Muzyka ucichła po powrocie do filmów'
 adb shell input keyevent HOME; sleep 3; session || fail 'Muzyka nie gra w tle'
 adb shell dumpsys activity services "$pkg" | grep -q 'isForeground=true' || fail 'Usługa nie działa na pierwszym planie'
 adb shell input keyevent KEYCODE_MEDIA_NEXT; for n in $(seq 1 10); do sleep 1; session || true; grep -q 'description=Pierwszy utwor' /tmp/ms.txt && break; done; grep -q 'description=Pierwszy utwor' /tmp/ms.txt || fail 'Nie przeszło do następnego utworu'
 # 4. Wstecz z muzyki wraca do filmów
-adb shell am start -W -n "$mus" >/dev/null; sleep 2; adb shell input keyevent KEYCODE_BACK; on 'video.MainActivity'
+adb shell am start -W -n "$mus" >/dev/null; sleep 2; adb shell input keyevent KEYCODE_BACK; on 'video/.MainActivity'
 adb logcat -d -b crash > /tmp/c.log; if grep -Fq "Process: $pkg" /tmp/c.log; then cat /tmp/c.log; exit 1; fi
 echo 'Filmy i muzyka w jednym programie: OK'
