@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="widget" android:enabled="true" android:icon="@drawable/ic_launcher" android:shortcutShortLabel="@string/widget_add" android:shortcutLongLabel="@string/widget_add">
+        <intent android:action="paker.widget.pin" android:targetPackage="io.github.jkusa87art.video" android:targetClass="io.github.jkusa87art.video.WidgetActivity">
+            <extra android:name="act" android:value="pin" />
+        </intent>
+    </shortcut>
+</shortcuts>

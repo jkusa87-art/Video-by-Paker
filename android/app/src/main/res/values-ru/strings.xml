@@ -19,4 +19,12 @@
     <string name="site_open">Открыть %1$s</string>
     <string name="site_get">Скачать в Google Play</string>
     <string name="music_name">Вся ваша музыка by Paker</string>
+    <string name="widget_empty">Коснитесь, чтобы выбрать видео</string>
+    <string name="widget_about">Текущее видео и кнопки. Воспроизведение открывается в маленьком окне.</string>
+    <string name="play_play">Воспроизвести</string>
+    <string name="play_pause">Пауза</string>
+    <string name="play_next">Следующее</string>
+    <string name="play_prev">Предыдущее</string>
+    <string name="play_channel">Воспроизведение</string>
+    <string name="widget_add">Добавить виджет</string>
 </resources>

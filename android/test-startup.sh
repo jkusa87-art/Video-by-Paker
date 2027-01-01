@@ -17,7 +17,7 @@ adb shell am force-stop "$pkg"
 # Filmy z urządzenia: lista z pamięci telefonu i odtworzenie pliku (obraz z ruchem i dźwięk).
 local_videos() {
   command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }
-  ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=440 -t 20 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -c:a aac /tmp/paker-test.mp4
+  ffmpeg -v error -y -f lavfi -i testsrc=size=640x360:rate=25 -f lavfi -i sine=440 -t 180 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -c:a aac /tmp/paker-test.mp4
   adb root >/dev/null; sleep 3; adb wait-for-device # LocalActivity nie jest dostępna z zewnątrz
   adb shell mkdir -p /sdcard/Movies
   adb push /tmp/paker-test.mp4 /sdcard/Movies/paker-test.mp4 >/dev/null
@@ -56,9 +56,59 @@ PY
   adb logcat -d -b crash > /tmp/video-crash.log
   if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
   echo 'Device video listed and played'
+  front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'; }
+  widget() { adb shell am start -n "$pkg/.WidgetActivity" --es act "$1" >/dev/null 2>&1; }
+  fail() { adb logcat -d -s PakerVideo:V AndroidRuntime:E | tail -60; adb shell dumpsys media_session | grep -A14 "$pkg" | head -40; adb exec-out screencap -p > /tmp/site-fail.png || true; echo "$1"; exit 1; }
+  playing() { adb shell dumpsys media_session | grep -A14 "PakerVideo $pkg" | grep -Eq 'state=(PLAYING\(3\)|3)'; }
+  # Wygaszony ekran: dźwięk gra dalej w usłudze, a po zapaleniu wraca ten sam film.
+  adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" >/dev/null; adb shell pm grant "$pkg" android.permission.READ_MEDIA_VIDEO
+  id=$(sed -n 's/.*_id=\([0-9]*\),.*paker-test.*/\1/p' /tmp/media.txt | head -1); film="content://media/external/video/media/$id"
+  adb shell settings put secure immersive_mode_confirmations confirmed # dymek systemu o pełnym ekranie zabiera pierwsze Wstecz
+  adb logcat -c; adb shell am start -W -n "$pkg/.PlayerActivity" -d "$film" >/dev/null; sleep 4
+  adb shell input keyevent KEYCODE_SLEEP; sleep 4
+  adb shell dumpsys power | grep -E 'mWakefulness=' ; adb logcat -d -s PakerVideo:V | grep -q 'continues as sound only' || fail 'Sound did not continue with the screen off'
+  playing || fail 'Session is not playing with the screen off'
+  adb shell dumpsys activity services "$pkg" | grep -q 'isForeground=true' || fail 'Playback service is not in the foreground'
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2; playing || fail 'Playback stopped after waking the screen'
+  echo 'Sound plays with the screen off'
+  # Przyciski widżetu: wstrzymaj, wznów; po zamknięciu programu ▶ otwiera film w małym oknie nad ekranem głównym.
+  adb logcat -c; widget toggle; sleep 2; playing && fail 'Widget did not pause'; widget toggle; sleep 2; playing || fail 'Widget did not resume'
+  # dotknięcie widżetu przeniosło film do małego okna; obrazek widżetu powiększa je z powrotem, a Wstecz kończy film
+  front | grep -q PlayerActivity && fail 'The film did not shrink'; widget open; sleep 3; front | grep -q PlayerActivity || fail 'Widget did not bring the film back'; playing || fail 'The film stopped when enlarged'
+  adb shell input keyevent KEYCODE_BACK; sleep 2; playing && { adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'; adb shell dumpsys activity activities | grep -E 'ResumedActivity|Hist '; fail 'Closing the player did not stop the sound'; }
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  adb shell am start -n "$pkg/.WidgetActivity" --es act pin >/dev/null; sleep 3; dump; adb exec-out screencap -p > /tmp/site-widget-pin.png || true
+  add=$(python3 -I - <<'PY'
+import re
+s = open('/tmp/l.xml', encoding='utf-8').read()
+m = re.search(r'text="(?:Add automatically|Add to home screen|Add to Home screen|Add)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s)
+if m: a = [int(x) for x in m.groups()]; print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+PY
+  ) || true
+  [[ -n "$add" ]] || { cat /tmp/l.xml; fail 'The launcher did not offer the widget'; }
+  adb shell input tap $add; sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 2
+  adb shell dumpsys appwidget | grep -A4 'Widgets:' | head
+  dump; grep -q '/w_play"' /tmp/l.xml || { adb shell input swipe 280 300 40 300 200; sleep 2; dump; } # program ekranu głównego dodaje widżet na następnej stronie
+  adb exec-out screencap -p > /tmp/site-widget.png || true
+  spot=$(python3 -I - <<'PY'
+import re
+m = re.search(r'resource-id="[^"]*w_play"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', open('/tmp/l.xml', encoding='utf-8').read())
+if m: a = [int(x) for x in m.groups()]; print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+PY
+  ) || true
+  grep -o '<node[^>]*/w_[^>]*' /tmp/l.xml | sed -E 's/.*text="([^"]*)".*resource-id="[^"]*\/(w_[a-z]*)".*(bounds="[^"]*").*/\2 \1 \3/' || true
+  [[ -n "$spot" ]] || { cat /tmp/l.xml; fail 'The widget is not on the home screen'; }
+  adb shell input tap $spot; sleep 7
+  adb exec-out screencap -p > /tmp/site-widget-playing.png || true
+  adb shell dumpsys activity activities | grep -Eiq 'mode=pinned|windowingMode=pinned|mWindowingMode=pinned' || fail 'The widget did not open the small window'
+  playing || fail 'The small window is not playing'
+  adb shell dumpsys activity activities | grep -E 'topResumedActivity' | head -3
+  adb shell am force-stop "$pkg"
+  adb logcat -d -b crash > /tmp/video-crash.log
+  if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
+  echo 'Widget opens the small window over the home screen'
   # Okna serwisów: przyciski Wróć i Zamknij są, znikają, wracają po dotknięciu i zamykają okno; Netflix pokazuje wyjaśnienie.
   site() { adb shell am start -W -n "$pkg/.SiteActivity" --es url "$1" --es id "$2" >/dev/null; }
-  front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'; }
   shot() { adb exec-out screencap -p > "/tmp/site-$1.png" || true; }
   mkdir -p /tmp/site-shots; adb shell am start -W -n "$activity" >/dev/null; adb shell wm size 1280x600; sleep 2
   # uiautomator czeka na bezruch dłużej, niż przyciski są widoczne, więc szukamy pomarańczowego „Wróć” na obrazie ekranu

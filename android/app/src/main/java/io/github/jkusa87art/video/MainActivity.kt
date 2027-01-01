@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         }
         if (isTv()) Codecs.install(web)
         // Process recreation cannot prove a live sign-in attempt; start fresh.
-        web.loadUrl(home())
+        web.loadUrl(wanted(intent)?.let { "$BASE?v=$it" } ?: home())
         root.postDelayed({
             if (!isDestroyed && webAvailable && !loaded && web.url != offlineUrl) {
                 web.stopLoading()
@@ -248,6 +248,13 @@ class MainActivity : Activity() {
             if (webAvailable && SecurityPolicy.main(web.url) && (Uri.parse(web.url).getQueryParameter("muzyka") == "1") != music) web.loadUrl(home())
             return
         }
+        wanted(intent)?.let { id ->
+            if (!webAvailable) return
+            // ten sam film nadal otwarty: gra dalej od miejsca zatrzymania; w innym razie strona otwiera go od nowa
+            if (loaded && id == nowId && SecurityPolicy.main(web.url)) { web.onResume(); web.evaluateJavascript("!!document.querySelector('#player')&&(window.tvKey&&window.tvKey('play'),true)") { r -> if (r != "true" && webAvailable) web.loadUrl("$BASE?v=$id") } }
+            else web.loadUrl("$BASE?v=$id")
+            return
+        }
         val q = SecurityPolicy.callback(intent.data, attempt) ?: return
         attempt = null
         if (loaded && SecurityPolicy.main(web.url)) deliver(q) else pendingAuth = Pair(q, System.currentTimeMillis())
@@ -286,13 +293,28 @@ class MainActivity : Activity() {
     }
     private fun pageKey(k: String) { if (webAvailable && SecurityPolicy.main(web.url)) web.evaluateJavascript("window.tvKey&&window.tvKey('$k')", null) }
     private var inPip = false
+    private var visible = false
+    private var nowId = ""
+    /** Film wybrany w widżecie; „float” znaczy: po starcie schowaj się do małego okna nad ekranem głównym. */
+    private var floating = false
+    private fun wanted(i: Intent?): String? {
+        val id = i?.getStringExtra("play")?.takeIf { Now.VIDEO_ID.matches(it) } ?: return null
+        if (i.getBooleanExtra("back", false) && nowId.isNotEmpty()) return null
+        floating = i.getBooleanExtra("float", false)
+        return id
+    }
+    private fun floatNow() {
+        floating = false
+        enterPip()
+        if (inPip) try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { /* brak ekranu głównego */ }
+    }
 
     private fun enterPip() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || inPip) return
         try {
             val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
             inPip = true
-            enterPictureInPictureMode(params)
+            if (!enterPictureInPictureMode(params)) inPip = false
         } catch (e: Exception) { inPip = false }
     }
 
@@ -343,7 +365,8 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        keys.off()
+        visible = false; floating = false
+        keys.off(); Now.detach(this, this)
         if (webAvailable) web.onPause() // zamknięcie okna obrazu w obrazie zatrzymuje film
     }
 
@@ -351,6 +374,8 @@ class MainActivity : Activity() {
         super.onPause()
         if (webAvailable && !inPip) web.onPause()
     }
+
+    override fun onStart() { super.onStart(); visible = true }
 
     override fun onResume() {
         super.onResume()
@@ -363,7 +388,7 @@ class MainActivity : Activity() {
         attempt = null; pendingAuth = null; pageGeneration++
         if (webAvailable) web.destroy()
         webAvailable = false
-        keys.release(); speech.stop()
+        keys.release(); speech.stop(); Now.detach(this, this)
         super.onDestroy()
     }
 
@@ -452,7 +477,7 @@ class MainActivity : Activity() {
                     "openInBrave" -> bridge.openInBrave(args.getString(0))
                     "enterPip" -> bridge.enterPip()
                     "setWatching" -> bridge.setWatching(args.getBoolean(0))
-                    "setNow" -> bridge.setNow(args.getString(0), args.optString(1))
+                    "setNow" -> bridge.setNow(args.getString(0), args.optString(1), args.optString(2))
                     "openYouTubeApp" -> bridge.openYouTubeApp(args.getString(0))
                     "openCastSettings" -> bridge.openCastSettings()
                     "openSite" -> bridge.openSite(args.getString(0), args.getString(1))
@@ -496,9 +521,18 @@ class MainActivity : Activity() {
 
         fun enterPip() { runOnUiThread { this@MainActivity.enterPip() } }
 
-        fun setWatching(on: Boolean) { watching = on; runOnUiThread { if (!isDestroyed) keys.state(on) } }
+        fun setWatching(on: Boolean) { watching = on; runOnUiThread { if (!isDestroyed) {
+            keys.state(on)
+            if (on && visible) Now.attach(this@MainActivity) { k -> pageKey(k) }
+            Now.state(this@MainActivity, this@MainActivity, on)
+            if (on && floating) root.postDelayed({ if (floating && visible && webAvailable) floatNow() }, 700)
+        } } }
 
-        fun setNow(title: String, channel: String) { runOnUiThread { if (!isDestroyed) keys.now(title, channel) } }
+        /** [id] podaje strona od wersji yt38; bez niego widżet nie miałby czego wznowić. */
+        fun setNow(title: String, channel: String, id: String) { runOnUiThread { if (!isDestroyed) {
+            keys.now(title, channel)
+            if (Now.VIDEO_ID.matches(id)) { nowId = id; if (visible && !this@MainActivity.isTv()) { Now.attach(this@MainActivity) { k -> pageKey(k) }; Now.show(this@MainActivity, this@MainActivity, Now.Item(Now.YOUTUBE, id, title, channel)) } }
+        } } }
 
         fun openYouTubeApp(id: String) = this@MainActivity.openYouTubeApp(id)
 

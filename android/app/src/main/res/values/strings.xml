@@ -19,4 +19,12 @@
     <string name="site_open">Open %1$s</string>
     <string name="site_get">Get it from Google Play</string>
     <string name="music_name">All Your Music by Paker</string>
+    <string name="widget_empty">Touch to choose a video</string>
+    <string name="widget_about">Now playing with controls. Play opens the video in a small window.</string>
+    <string name="play_play">Play</string>
+    <string name="play_pause">Pause</string>
+    <string name="play_next">Next</string>
+    <string name="play_prev">Previous</string>
+    <string name="play_channel">Playback</string>
+    <string name="widget_add">Add widget</string>
 </resources>

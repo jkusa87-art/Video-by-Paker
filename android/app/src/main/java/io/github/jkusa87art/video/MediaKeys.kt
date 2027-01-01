@@ -1,6 +1,6 @@
 package io.github.jkusa87art.video
 
-import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaSession
@@ -10,10 +10,10 @@ import android.view.KeyEvent
 
 /** Przyciski na kierownicy, w słuchawkach i na pilocie: system oddaje je programowi, który zgłosił odtwarzanie.
  *  [act] dostaje: play, pause, playpause, next, prev. */
-class MediaKeys(activity: Activity, private val act: (String) -> Unit) {
+class MediaKeys(context: Context, private val act: (String) -> Unit) {
     private var playing = false
     private var session: MediaSession? = try {
-        MediaSession(activity, "PakerVideo").apply {
+        MediaSession(context, "PakerVideo").apply {
             @Suppress("DEPRECATION")
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
@@ -32,6 +32,8 @@ class MediaKeys(activity: Activity, private val act: (String) -> Unit) {
             })
         }
     } catch (e: RuntimeException) { Log.w("PakerVideo", "Media session unavailable", e); null }
+
+    val token get() = session?.sessionToken
 
     private fun hit(k: String) { Log.i("PakerVideo", "Media key $k"); act(if (k == "playpause") (if (playing) "pause" else "play") else k) }
 

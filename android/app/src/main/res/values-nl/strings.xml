@@ -19,4 +19,12 @@
     <string name="site_open">%1$s openen</string>
     <string name="site_get">Downloaden via Google Play</string>
     <string name="music_name">Al uw muziek by Paker</string>
+    <string name="widget_empty">Tik om een video te kiezen</string>
+    <string name="widget_about">Huidige video met knoppen. Afspelen opent een klein venster.</string>
+    <string name="play_play">Afspelen</string>
+    <string name="play_pause">Pauzeren</string>
+    <string name="play_next">Volgende</string>
+    <string name="play_prev">Vorige</string>
+    <string name="play_channel">Afspelen</string>
+    <string name="widget_add">Widget toevoegen</string>
 </resources>

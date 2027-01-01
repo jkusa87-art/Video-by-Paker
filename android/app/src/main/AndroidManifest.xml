@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- szukanie głosem; pytanie pada dopiero po dotknięciu mikrofonu -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- filmy z urządzenia: dźwięk gra dalej przy wygaszonym ekranie -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -37,6 +41,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -71,5 +76,13 @@
                 <data android:scheme="content" android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <service android:name=".PlayService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <!-- widżet na ekran główny: miniatura, tytuł, przyciski; ▶ włącza film w małym oknie -->
+        <receiver android:name=".PlayerWidget" android:exported="true" android:label="@string/app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_player" />
+        </receiver>
+        <activity android:name=".WidgetActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay"
+            android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true" />
     </application>
 </manifest>

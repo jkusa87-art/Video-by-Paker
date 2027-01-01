@@ -19,4 +19,12 @@
     <string name="site_open">打开 %1$s</string>
     <string name="site_get">从 Google Play 获取</string>
     <string name="music_name">您的全部音乐 by Paker</string>
+    <string name="widget_empty">点按以选择视频</string>
+    <string name="widget_about">当前视频和控制按钮。播放时会打开小窗口。</string>
+    <string name="play_play">播放</string>
+    <string name="play_pause">暂停</string>
+    <string name="play_next">下一个</string>
+    <string name="play_prev">上一个</string>
+    <string name="play_channel">播放</string>
+    <string name="widget_add">添加小部件</string>
 </resources>

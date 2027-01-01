@@ -19,4 +19,12 @@
     <string name="site_open">Abrir %1$s</string>
     <string name="site_get">Descargar de Google Play</string>
     <string name="music_name">Toda tu música by Paker</string>
+    <string name="widget_empty">Toca para elegir un vídeo</string>
+    <string name="widget_about">Vídeo actual y controles. Se reproduce en una ventana pequeña.</string>
+    <string name="play_play">Reproducir</string>
+    <string name="play_pause">Pausar</string>
+    <string name="play_next">Siguiente</string>
+    <string name="play_prev">Anterior</string>
+    <string name="play_channel">Reproducción</string>
+    <string name="widget_add">Añadir widget</string>
 </resources>

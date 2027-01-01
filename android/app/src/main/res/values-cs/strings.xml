@@ -19,4 +19,12 @@
     <string name="site_open">Otevřít %1$s</string>
     <string name="site_get">Stáhnout z Google Play</string>
     <string name="music_name">Všechna vaše hudba by Paker</string>
+    <string name="widget_empty">Klepnutím vyberte video</string>
+    <string name="widget_about">Aktuální video a ovládání. Přehrávání se otevře v malém okně.</string>
+    <string name="play_play">Přehrát</string>
+    <string name="play_pause">Pozastavit</string>
+    <string name="play_next">Další</string>
+    <string name="play_prev">Předchozí</string>
+    <string name="play_channel">Přehrávání</string>
+    <string name="widget_add">Přidat widget</string>
 </resources>

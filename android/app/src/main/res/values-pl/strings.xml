@@ -19,4 +19,12 @@
     <string name="site_open">Otwórz %1$s</string>
     <string name="site_get">Pobierz z Google Play</string>
     <string name="music_name">Cała Twoja Muzyka by Paker</string>
+    <string name="widget_empty">Dotknij, aby wybrać film</string>
+    <string name="widget_about">Co teraz gra i przyciski. Odtwarzanie włącza film w małym oknie.</string>
+    <string name="play_play">Odtwarzaj</string>
+    <string name="play_pause">Wstrzymaj</string>
+    <string name="play_next">Następny</string>
+    <string name="play_prev">Poprzedni</string>
+    <string name="play_channel">Odtwarzanie</string>
+    <string name="widget_add">Dodaj widżet</string>
 </resources>

@@ -273,6 +273,8 @@ class LocalActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
         val uri = data?.data
+        // trwałe prawo do pliku, żeby widżet mógł go wznowić po ponownym uruchomieniu telefonu
+        if (code == PICK && result == RESULT_OK && uri != null) try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { /* nie każde źródło na to pozwala */ }
         if (code == PICK && result == RESULT_OK && uri != null)
             startActivity(Intent(this, PlayerActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }

@@ -22,11 +22,8 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
@@ -41,13 +38,12 @@ class PlayerActivity : Activity() {
     private var position = -1L // -1: weź zapamiętane miejsce
     private var playing = true
     private var pip = false
-    private var keys: MediaKeys? = null
-    private fun mediaKey(k: String) { val p = player ?: return; when (k) { "next" -> p.seekToNextMediaItem(); "prev" -> p.seekToPrevious(); "pause" -> p.pause(); else -> p.play() } }
+    private var visible = false
+    private var sound: ExoPlayer? = null // odtwarzacz uruchomiony dla tego okna, także gdy gra już w tle
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Local.localized(base))
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun marks() = getSharedPreferences("positions", Context.MODE_PRIVATE)
     private fun tv() = (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,16 +67,33 @@ class PlayerActivity : Activity() {
     override fun onNewIntent(next: Intent) {
         super.onNewIntent(next)
         if (next.data?.scheme != "content" || !::view.isInitialized) return
-        release(); setIntent(next); index = next.getIntExtra("index", 0); position = -1L; playing = true
+        // powrót z widżetu albo powiadomienia do filmu, który to okno już pokazuje
+        if (next.getBooleanExtra("back", false) && mine()) return
+        leave(); Playback.stop(); setIntent(next); index = next.getIntExtra("index", 0); position = -1L; playing = true
         start()
     }
 
-    override fun onStart() { super.onStart(); if (::view.isInitialized && player == null) start() }
-    override fun onStop() { super.onStop(); release() }
+    override fun onStart() { super.onStart(); visible = true; if (::view.isInitialized && player == null) start() }
+
+    override fun onStop() {
+        super.onStop(); visible = false
+        if (player == null) return
+        if (!mine()) { leave(); return } // film przejęło już inne okno
+        remember()
+        // wygaszony ekran albo inny program na wierzchu: gra sam dźwięk; zamknięcie okna zatrzymuje film
+        leave()
+        if (isFinishing || tv()) Playback.stop() else if (Playback.hide(this)) position = -1L
+    }
+
+    override fun onDestroy() { if (isFinishing && mine()) Playback.stop(); super.onDestroy() }
+
+    private fun mine() = sound != null && sound === Playback.player
+
+    private fun remember() { player?.let { index = it.currentMediaItemIndex; position = it.currentPosition; playing = it.playWhenReady } }
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        player?.let { index = it.currentMediaItemIndex; position = it.currentPosition; playing = it.playWhenReady }
+        remember()
         out.putInt("index", index); out.putLong("position", position); out.putBoolean("playing", playing)
     }
 
@@ -96,65 +109,62 @@ class PlayerActivity : Activity() {
         val queue = Local.queue
         val list = if (intent.hasExtra("index") && queue.getOrNull(intent.getIntExtra("index", 0))?.uri == uri) queue.map { item(it.uri, it.name) }
         else listOf(item(uri, title(uri)))
-        index = index.coerceIn(0, list.size - 1)
-        val p = ExoPlayer.Builder(this)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-            .setHandleAudioBecomingNoisy(true).build()
-        player = p
-        keys = MediaKeys(this) { mediaKey(it) }
-        p.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(m: MediaItem?, reason: Int) { name.text = m?.mediaMetadata?.title ?: ""; keys?.now(name.text.toString(), "") }
-            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
-                if (old.mediaItemIndex != new.mediaItemIndex) old.mediaItem?.let { mark(it.mediaId, if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) 0 else old.positionMs, C.TIME_UNSET) }
-            }
-            override fun onVideoSizeChanged(size: VideoSize) {
-                if (size.width > 0 && !tv()) requestedOrientation = if (size.width > size.height) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-            }
-            override fun onIsPlayingChanged(on: Boolean) { view.keepScreenOn = on; keys?.state(on); if (on) android.util.Log.i("PakerVideo", "Local video playing") }
-            override fun onPlayerError(error: PlaybackException) {
-                android.util.Log.w("PakerVideo", "Local video error " + error.errorCodeName)
-                Toast.makeText(this@PlayerActivity, R.string.local_error, Toast.LENGTH_LONG).show()
-                finish()
-            }
-        })
+        val now = Playback.player
+        // film gra dalej w tle: okno tylko się do niego dołącza; gdy tło grało i skończyło, wraca zapamiętane miejsce
+        val same = now != null && (sound === now || intent.getBooleanExtra("back", false)) && now.mediaItemCount == list.size && (0 until list.size).all { now.getMediaItemAt(it).mediaId == list[it].mediaId }
+        index = (if (same) now!!.currentMediaItemIndex else index).coerceIn(0, list.size - 1)
+        val p = if (same) now!! else Playback.open(this, list, index, position, playing)
+        player = p; sound = p
+        Playback.show(this)
+        p.addListener(seen)
         view.player = p
         name.text = list[index].mediaMetadata.title
-        p.setMediaItems(list, index, if (position >= 0) position else marks().getLong(list[index].mediaId, 0L))
-        p.playWhenReady = playing
-        p.prepare()
+        turn(p.videoSize)
+        if (p.isPlaying) PlayService.start(this)
     }
 
-    /** Zapamiętuje miejsce; początek i ostatnie sekundy filmu znaczą „od nowa”. */
-    private fun mark(id: String, at: Long, length: Long) {
-        val m = marks(); val e = m.edit()
-        if (m.all.size > 500) e.clear()
-        if (at < 10_000 || length != C.TIME_UNSET && at > length - 15_000) e.remove(id) else e.putLong(id, at)
-        e.apply()
+    private val seen = object : Player.Listener {
+        override fun onMediaItemTransition(m: MediaItem?, reason: Int) { name.text = m?.mediaMetadata?.title ?: "" }
+        override fun onVideoSizeChanged(size: VideoSize) = turn(size)
+        override fun onIsPlayingChanged(on: Boolean) { view.keepScreenOn = on }
+        override fun onRenderedFirstFrame() { if (intent.getBooleanExtra("float", false)) { intent.removeExtra("float"); view.post { if (visible && shrink()) goHome() } } }
     }
 
-    private fun release() {
-        val p = player ?: return; keys?.release(); keys = null
-        index = p.currentMediaItemIndex; position = p.currentPosition; playing = p.playWhenReady
-        p.currentMediaItem?.let { mark(it.mediaId, p.currentPosition, p.duration) }
-        view.player = null; player = null
-        p.release()
+    private fun turn(size: VideoSize) {
+        if (size.width > 0 && !tv() && !pip && !intent.getBooleanExtra("float", false)) requestedOrientation = if (size.width > size.height) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
+
+    fun failed() { Toast.makeText(this, R.string.local_error, Toast.LENGTH_LONG).show(); finish() }
+
+    /** Odpina okno od odtwarzacza; sam odtwarzacz zostaje w [Playback]. */
+    private fun leave() { val p = player ?: return; p.removeListener(seen); view.player = null; player = null }
+
+    /** Wstecz zawsze kończy film. Android 12 i nowszy, gdy okno jest jedyne (otwarte z widżetu), samo tylko by je schował, a dźwięk grałby dalej. */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = finish()
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = ::view.isInitialized && view.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
 
     // ---- mały obraz po wyjściu z programu
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        val p = player ?: return
-        if (Build.VERSION.SDK_INT < 26 || !p.isPlaying || p.videoSize.width == 0) return
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (!pip && player?.isPlaying == true) shrink() }
+
+    private fun shrink(): Boolean {
+        val p = player ?: return false
+        if (Build.VERSION.SDK_INT < 26 || p.videoSize.width == 0) return false
         val r = (p.videoSize.width.toFloat() / p.videoSize.height).coerceIn(0.42f, 2.38f)
-        try { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational((r * 1000).toInt(), 1000)).build()) } catch (_: Exception) { /* brak obsługi */ }
+        return try { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational((r * 1000).toInt(), 1000)).build()) } catch (_: Exception) { false /* brak obsługi */ }
     }
+
+    /** Film włączony z widżetu: małe okno zostaje nad ekranem głównym, a nie nad programem. */
+    private fun goHome() = try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { /* brak ekranu głównego */ }
 
     override fun onPictureInPictureModeChanged(on: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(on, newConfig)
         pip = on; view.useController = !on
-        if (on) name.visibility = View.GONE else hideBars()
+        if (on) { name.visibility = View.GONE; return }
+        // okno zamknięte krzyżykiem (a nie powiększone): koniec, także dźwięku
+        if (!visible) { if (mine()) Playback.stop(); return }
+        hideBars(); player?.let { turn(it.videoSize) }
     }
 
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) hideBars() }

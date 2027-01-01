@@ -19,4 +19,12 @@
     <string name="site_open">%1$s aç</string>
     <string name="site_get">Google Play’den indir</string>
     <string name="music_name">Tüm Müziğiniz by Paker</string>
+    <string name="widget_empty">Video seçmek için dokunun</string>
+    <string name="widget_about">Oynatılan video ve düğmeler. Oynatma küçük pencerede açılır.</string>
+    <string name="play_play">Oynat</string>
+    <string name="play_pause">Duraklat</string>
+    <string name="play_next">Sonraki</string>
+    <string name="play_prev">Önceki</string>
+    <string name="play_channel">Oynatma</string>
+    <string name="widget_add">Widget ekle</string>
 </resources>
