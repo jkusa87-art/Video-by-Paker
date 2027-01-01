@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Усі ваші відео by Paker</string>
+    <string name="app_name">Усі ваші відео та музика by Paker</string>
     <string name="no_app">Немає застосунку, який відкриє цю адресу</string>
     <string name="local_title">Відео на пристрої</string>
     <string name="local_search">Пошук за назвою</string>

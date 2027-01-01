@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">您的全部视频 by Paker</string>
+    <string name="app_name">您的全部视频和音乐 by Paker</string>
     <string name="no_app">没有可以打开此地址的应用</string>
     <string name="local_title">设备中的视频</string>
     <string name="local_search">按名称搜索</string>

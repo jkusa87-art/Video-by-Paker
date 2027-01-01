@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Todos os seus vídeos by Paker</string>
+    <string name="app_name">Todos os seus vídeos e música by Paker</string>
     <string name="no_app">Nenhum app pode abrir este endereço</string>
     <string name="local_title">Vídeos do dispositivo</string>
     <string name="local_search">Pesquisar por nome</string>

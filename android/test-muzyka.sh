@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Muzyka we wspólnym programie: przejście z filmów, lista z pamięci telefonu, granie w tle i po powrocie do filmów.
+set -euo pipefail
+pkg=io.github.jkusa87art.video; mus="$pkg/io.github.jkusa87art.music.MainActivity"
+fail() { adb exec-out screencap -p > /tmp/site-muzyka-fail.png || true; adb logcat -d -b crash | tail -40; adb logcat -d -s PakerMusic:V PakerVideo:V AndroidRuntime:E | tail -40; echo "$1"; exit 1; }
+shot() { adb exec-out screencap -p > "/tmp/site-muzyka-$1.png" || true; }
+dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1 || true; }
+spot() { python3 -I -c '
+import re, sys
+for m in re.finditer(r"<node [^>]*>", open("/tmp/u.xml", encoding="utf-8").read()):
+    s = m.group(0); t = re.search(r" text=\"([^\"]*)\"", s).group(1) + "|" + re.search(r"content-desc=\"([^\"]*)\"", s).group(1)
+    if re.search(sys.argv[1], t):
+        a = [int(x) for x in re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", s).groups()]
+        if a[2] > a[0] and a[3] > a[1]: print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); sys.exit(0)
+sys.exit(1)' "$1"; }
+tap() { for n in $(seq 1 15); do dump; if p=$(spot "$1"); then adb shell input tap $p; return 0; fi; sleep 2; done; cat /tmp/u.xml; fail "Nie widać: $1"; }
+front() { adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true; }
+on() { for n in $(seq 1 10); do front | grep -q "$1" && return 0; sleep 1; done; front; fail "Na wierzchu nie ma: $1"; }
+session() { adb shell dumpsys media_session > /tmp/ms.txt; grep -A14 "$pkg" /tmp/ms.txt | grep -Eq 'state=(PlaybackState \{state=)?(PLAYING|3)'; }
+command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }
+i=0; for n in Pierwszy Drugi; do i=$((i+1)); ffmpeg -v error -y -f lavfi -i "sine=frequency=$((300*i)):duration=180" -metadata title="$n utwor" -metadata artist="Wykonawca $i" -metadata album="Album" "/tmp/$n.mp3"; done
+adb root >/dev/null; sleep 3; adb wait-for-device
+adb shell mkdir -p /sdcard/Music; adb push /tmp/Pierwszy.mp3 /tmp/Drugi.mp3 /sdcard/Music/ >/dev/null
+for n in 1 2 3 4 5 6; do adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null || true; sleep 3; adb shell content query --uri content://media/external/audio/media --projection title:is_music > /tmp/q.txt || true; [[ $(grep -c utwor /tmp/q.txt) == 2 ]] && break; done
+grep -c utwor /tmp/q.txt | grep -qx 2 || fail 'System nie widzi utworów testowych'
+adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.READ_MEDIA_AUDIO; adb logcat -c
+# 1. filmy → zakładka „Muzyka” na dole
+adb shell am start -W -n "$pkg/.MainActivity" >/dev/null; sleep 8; shot filmy
+# etykieta „Music” jest też kategorią filmów u góry, więc szukamy tej z dolnego paska
+for n in $(seq 1 15); do dump; p=$(python3 -I - <<'PY'
+import re
+best = None
+for m in re.finditer(r'<node [^>]*>', open('/tmp/u.xml', encoding='utf-8').read()):
+    s = m.group(0)
+    if re.search(r'(text|content-desc)="(Music|Muzyka)"', s):
+        a = [int(x) for x in re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s).groups()]
+        if a[3] > a[1] and (best is None or a[1] > best[1]): best = a
+if best: print((best[0] + best[2]) // 2, (best[1] + best[3]) // 2)
+PY
+) || p=; [[ -n "$p" ]] && break; sleep 2; done
+[[ -n "$p" ]] || fail 'Brak zakładki Muzyka'
+adb shell input tap $p; on 'music.MainActivity'; sleep 12; shot ytmusic; echo 'Zakładka Muzyka otwiera muzykę'
+# 2. własne pliki
+adb shell am start -W -n "$mus" --es open mine >/dev/null; tap '^Drugi utwor'; sleep 3; shot gra
+for n in $(seq 1 15); do adb logcat -d -s PakerMusic:V > /tmp/m.log; grep -q 'Playing m' /tmp/m.log && break; sleep 2; done; grep -q 'Playing m' /tmp/m.log || fail 'Utwór z telefonu nie gra'
+# 3. powrót do filmów: muzyka gra dalej, a program się nie zamyka
+tap '^(Video|Wideo)\|'; on 'video.MainActivity'; sleep 2; shot powrot; session || fail 'Muzyka ucichła po powrocie do filmów'
+adb shell input keyevent HOME; sleep 3; session || fail 'Muzyka nie gra w tle'
+adb shell dumpsys activity services "$pkg" | grep -q 'isForeground=true' || fail 'Usługa nie działa na pierwszym planie'
+adb shell input keyevent KEYCODE_MEDIA_NEXT; for n in $(seq 1 10); do sleep 1; session || true; grep -q 'description=Pierwszy utwor' /tmp/ms.txt && break; done; grep -q 'description=Pierwszy utwor' /tmp/ms.txt || fail 'Nie przeszło do następnego utworu'
+# 4. Wstecz z muzyki wraca do filmów
+adb shell am start -W -n "$mus" >/dev/null; sleep 2; adb shell input keyevent KEYCODE_BACK; on 'video.MainActivity'
+adb logcat -d -b crash > /tmp/c.log; if grep -Fq "Process: $pkg" /tmp/c.log; then cat /tmp/c.log; exit 1; fi
+echo 'Filmy i muzyka w jednym programie: OK'

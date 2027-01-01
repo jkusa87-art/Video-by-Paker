@@ -1,0 +1,141 @@
+name: Filmy i muzyka razem (test Android)
+on:
+  push:
+    branches: ['razem']
+permissions:
+  contents: read
+jobs:
+  android:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: 2.9.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Klucz do podpisu APK
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PAKER_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REQUIRE_SIGNING: true
+        run: |
+          set -euo pipefail
+          if [[ -n "$KS" && -n "$PAKER_KS_PASS" ]]; then
+            umask 077
+            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/paker.keystore"
+            echo "PAKER_KS_FILE=$RUNNER_TEMP/paker.keystore" >> "$GITHUB_ENV"
+            echo "PAKER_KS_PASS=$PAKER_KS_PASS" >> "$GITHUB_ENV"
+          elif [[ "$REQUIRE_SIGNING" == true ]]; then
+            echo 'Production signing key missing'; exit 1
+          fi
+      - name: Build APK
+        working-directory: android
+        run: gradle :muzyka:testReleaseUnitTest assembleRelease --no-daemon -PverName=2.9.0 -PverCode=20900
+      - name: Check APK and previous signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_SIGNING: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/release/app-release.apk Video-Android.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          aapt="$(dirname "$tools")/aapt"
+          "$tools" verify Video-Android.apk
+          IFS=. read -r MA MI PA <<< "$APP_VERSION"
+          [[ "$MI" -lt 100 && "$PA" -lt 100 ]]
+          code=$((10#$MA*10000 + 10#$MI*100 + 10#$PA))
+          badging=$("$aapt" dump badging Video-Android.apk)
+          [[ "$badging" == *"name='io.github.jkusa87art.video'"* && "$badging" == *"versionCode='$code'"* && "$badging" == *"versionName='$APP_VERSION'"* ]]
+          if [[ -n "${PAKER_KS_FILE:-}" ]]; then
+            previous=$(gh release view --json tagName --jq .tagName)
+            mkdir previous
+            gh release download "$previous" --pattern Video-Android.apk --dir previous
+            cert() { "$tools" verify --print-certs "$1" | grep 'certificate SHA-256 digest:' | sort; }
+            old=$(cert previous/Video-Android.apk)
+            new=$(cert Video-Android.apk)
+            [[ -n "$old" && "$new" == "$old" ]]
+            old_code=$("$aapt" dump badging previous/Video-Android.apk | sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p")
+            [[ "$old_code" =~ ^[0-9]+$ && "$code" -gt "$old_code" ]]
+            echo 'Android signing certificate and increasing versionCode match.'
+          elif [[ "$REQUIRE_SIGNING" == true ]]; then exit 1; fi
+      - name: Remove signing material before emulator tests
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/paker.keystore"
+          echo "PAKER_KS_FILE=" >> "$GITHUB_ENV"
+          echo "PAKER_KS_PASS=" >> "$GITHUB_ENV"
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify Android launch after signed update
+        timeout-minutes: 28
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          "$sdk/sdkmanager" "emulator" "platform-tools" "$image"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb_bin="$ANDROID_HOME/platform-tools/adb"
+          test -x "$adb_bin" || { echo "Android SDK platform-tools/adb missing"; exit 1; }
+          "$adb_bin" version
+          "$adb_bin" start-server
+          # Use one explicit home for both the SDK Java tool and emulator.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/video-android-home/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export ANDROID_SDK_HOME="$RUNNER_TEMP/video-android-home"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$sdk/avdmanager" create avd -n video-ci -k "$image" --path "$ANDROID_AVD_HOME/video-ci.avd" --force
+          "$sdk/avdmanager" list avd
+          ls -la "$ANDROID_AVD_HOME"
+          test -f "$ANDROID_AVD_HOME/video-ci.avd/config.ini"
+          if [[ ! -f "$ANDROID_AVD_HOME/video-ci.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$ANDROID_AVD_HOME/video-ci.avd" > "$ANDROID_AVD_HOME/video-ci.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx video-ci
+          "$ANDROID_HOME/emulator/emulator" -avd video-ci -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > /tmp/video-emulator.log 2>&1 &
+          emu=$!
+          trap 'kill "$emu" 2>/dev/null || true' EXIT
+          # Poll the actual SDK adb directly, bounded by the job timeout.
+          for i in $(seq 1 120); do
+            kill -0 "$emu" 2>/dev/null || { cat /tmp/video-emulator.log; exit 1; }
+            if [[ "$("$adb_bin" get-state 2>/dev/null || true)" == device ]] &&
+               [[ "$("$adb_bin" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 3
+          done
+          [[ "$("$adb_bin" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { cat /tmp/video-emulator.log; exit 1; }
+          "$adb_bin" shell input keyevent 82
+          "$adb_bin" shell settings put global window_animation_scale 0
+          "$adb_bin" shell settings put global transition_animation_scale 0
+          "$adb_bin" shell settings put global animator_duration_scale 0
+          bash android/test-startup.sh
+          bash android/test-muzyka.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android-screens, path: /tmp/site-*.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: Video-Android.apk, if-no-files-found: error }
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/paker.keystore"
+      - name: Wydanie testowe (obok zwykłych, nie jako najnowsze)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="test-$APP_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then echo 'Wydanie testowe już jest'; exit 1; fi
+          sha256sum Video-Android.apk > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false --title "All Your Video and Music by Paker $APP_VERSION (test)" --notes-file RELEASE-TEST.md Video-Android.apk SHA256SUMS.txt

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tüm Videolarınız by Paker</string>
+    <string name="app_name">Tüm Videolarınız ve Müziğiniz by Paker</string>
     <string name="no_app">Bu adresi açabilecek uygulama yok</string>
     <string name="local_title">Cihazdaki videolar</string>
     <string name="local_search">Ada göre ara</string>

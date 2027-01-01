@@ -62,7 +62,6 @@ class MainActivity : Activity() {
 
     private companion object {
         const val BASE = SecurityPolicy.BASE
-        const val MUSIC = "io.github.jkusa87art.music"
         private val AD_HOSTS = listOf(
             "doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com",
             "imasdk.googleapis.com", "2mdn.net", "moatads.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net",
@@ -319,15 +318,17 @@ class MainActivity : Activity() {
     }
 
     /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2115" + (if (music) "&muzyka=1" else "") else BASE
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2900" + (if (music) "&muzyka=1" else "") else BASE
 
     /** Druga ikona na telewizorze, „Cała Twoja Muzyka”: ten sam program, tylko zaczyna od muzyki (.MuzykaActivity w manifeście). */
     private var music = false
     private fun musicIcon(i: Intent?) = i?.component?.className?.endsWith(".MuzykaActivity") == true
 
-    /** Muzyka z urządzenia i jej foldery są w programie Cała Twoja Muzyka, gdy jest zainstalowany. */
-    private fun musicFiles(): Intent? = packageManager.getLaunchIntentForPackage(MUSIC)?.putExtra("local", true)
-        ?: packageManager.getLeanbackLaunchIntentForPackage(MUSIC)?.putExtra("local", true)
+    /** Druga część programu (moduł muzyka): serwisy muzyczne, Audius i własne pliki. [what] to serwis albo „mine”. */
+    private fun openMusic(what: String) {
+        if (what.isNotEmpty() && !Regex("[a-z]{3,12}").matches(what)) return
+        startActivity(Intent(this, io.github.jkusa87art.music.MainActivity::class.java).apply { if (what.isNotEmpty()) putExtra("open", what) })
+    }
 
     private fun isTv(): Boolean =
         (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -508,7 +509,8 @@ class MainActivity : Activity() {
                     "setTheme" -> bridge.setTheme(args.getBoolean(0))
                     "setConsent" -> bridge.setConsent(args.getString(0))
                     "openLocal" -> runOnUiThread { openLocal() }
-                    "openMusicFiles" -> runOnUiThread { try { musicFiles()?.let { startActivity(it) } } catch (_: Exception) { /* program właśnie odinstalowano */ } }
+                    "openMusicFiles" -> runOnUiThread { openMusic("mine") }
+                    "openMusic" -> { val what = args.optString(0); runOnUiThread { openMusic(what) } }
                     "voice" -> { val go = args.getString(0) == "start"; val tag = args.optString(1); runOnUiThread { if (!isDestroyed) { if (go) speech.start(tag) else speech.stop() } } }
                     "share" -> bridge.share(args.getString(0), args.optString(1))
                 }
@@ -521,8 +523,8 @@ class MainActivity : Activity() {
             (() => {
               if (window !== window.top || !['/wideo/','/wideo/index.html'].includes(location.pathname)) return;
               const call = (method, ...args) => window.PakerNative.postMessage(JSON.stringify({method,args}));
-              const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}, musicFiles: ${isTv() && musicFiles() != null}};
-              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openYouTubeMusic','saver','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow','voice','openMusicFiles']) api[m] = (...args) => call(m,...args);
+              const api = {isTv: () => ${isTv()}, tvPage: ${isTv()}, musicFiles: ${isTv()}};
+              for (const m of ['openUrl','openInBrave','enterPip','setWatching','openYouTubeApp','openYouTubeMusic','saver','openCastSettings','openSite','openYouTubePage','setLang','postForm','copyText','retry','immersive','setTheme','setConsent','share','openLocal','setNow','voice','openMusicFiles','openMusic']) api[m] = (...args) => call(m,...args);
               Object.defineProperty(window,'PakerAndroid',{value:Object.freeze(api)});
             })();
         """.trimIndent()

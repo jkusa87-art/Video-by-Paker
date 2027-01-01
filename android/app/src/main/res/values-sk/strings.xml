@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Všetky vaše videá by Paker</string>
+    <string name="app_name">Všetky vaše videá a hudba by Paker</string>
     <string name="no_app">Žiadna aplikácia túto adresu neotvorí</string>
     <string name="local_title">Videá v zariadení</string>
     <string name="local_search">Hľadať podľa názvu</string>
