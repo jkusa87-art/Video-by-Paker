@@ -30,7 +30,7 @@ adb shell am force-stop "$pkg"; adb shell pm grant "$pkg" android.permission.REA
 old=io.github.jkusa87art.music; moved=0
 if [[ -f stara-muzyka/Music-Android.apk ]]; then
   adb install stara-muzyka/Music-Android.apk >/dev/null; adb shell pm grant "$old" android.permission.READ_MEDIA_AUDIO
-  adb shell am start -W -n "$old/.MainActivity" >/dev/null; sleep 20; read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
+  adb shell am start -W -n "$old/.MainActivity" >/dev/null; sleep 20; tap '^Later'; sleep 3; read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ') # 0.7.4 pokazuje informację o połączeniu programów
   adb shell input tap $((W * 187 / 1000)) $((H * 158 / 1000)); sleep 3; tap '^Songs'; sleep 2; shot stara; dump
   p=$(spot '^Drugi utwor') || fail 'Stary program nie pokazuje utworów'; adb shell input tap $((W * 903 / 1000)) "${p#* }"; sleep 1; shot serce # wiersz jest dla systemu jednym przyciskiem, serduszko ma z prawej
   adb shell input keyevent HOME; sleep 3
