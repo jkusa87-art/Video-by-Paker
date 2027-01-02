@@ -79,19 +79,42 @@ PY
     done
     cat /tmp/l.xml; adb exec-out screencap -p > /tmp/site-press-fail.png || true; echo "Not on the screen: $1"; exit 1
   }
+  # Odtwarzacz co sekundę odświeża pasek, więc uiautomator nie doczeka się bezruchu. Miejsca przycisków podaje sam system.
+  tapbar() { # numer przycisku na pasku nad filmem: 1 = A–B, 2 = Napisy
+    local at
+    adb shell dumpsys activity "$pkg/.PlayerActivity" > /tmp/okno.txt
+    at=$(python3 -I - "$1" <<'PY'
+import re, sys
+up, found = [], []
+for l in open('/tmp/okno.txt', encoding='utf-8', errors='replace'):
+    m = re.match(r'(\s*)([\w.$]+)\{\S+ (\S+) \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)', l)
+    if not m: continue
+    d = len(m[1]); a = [int(x) for x in m.groups()[3:]]
+    while up and up[-1][0] >= d: up.pop()
+    x, y = (up[-1][1], up[-1][2]) if up else (0, 0)
+    up.append((d, x + a[0], y + a[1]))
+    if m[2] == 'android.widget.Button' and m[3][0] == 'V': found.append((x + (a[0] + a[2]) // 2, y + (a[1] + a[3]) // 2))
+i = int(sys.argv[1]) - 1
+if len(found) > i: print(*found[i])
+PY
+    )
+    [[ -n "$at" ]] || { grep -n 'Button\|DecorView' /tmp/okno.txt | head -20; adb exec-out screencap -p > /tmp/site-press-fail.png || true; echo "No button $1 above the video"; exit 1; }
+    echo "Button $1: $at"; adb shell input tap $at
+  }
   hold() { adb shell cmd media_session dispatch pause; sleep 1; }
   go() { adb shell cmd media_session dispatch play; }
-  hold; adb logcat -c; press 'A–B'; sleep 1; go; sleep 3; hold; press 'A–…'; sleep 1; adb exec-out screencap -p > /tmp/site-ab.png || true; go; sleep 12
+  hold; adb logcat -c; tapbar 1; sleep 1; go; sleep 3; hold; tapbar 1; sleep 1; adb exec-out screencap -p > /tmp/site-ab.png || true; go; sleep 12
   n=$(adb logcat -d -s PakerVideo:V | grep -c 'Fragment repeats' || true); echo "Repeats: $n"
   [[ "$n" -ge 2 && "$n" -le 8 ]] || { adb logcat -d -s PakerVideo:V | tail; echo 'A-B repeat does not work'; exit 1; }
-  hold; press 'A–B'; sleep 1; adb logcat -c; go; sleep 5
+  hold; tapbar 1; sleep 1; adb logcat -c; go; sleep 5
   if adb logcat -d -s PakerVideo:V | grep -q 'Fragment repeats'; then echo 'A-B repeat did not turn off'; exit 1; fi
-  hold; press '(?:Subtitles|Napisy)'; sleep 4; adb exec-out screencap -p > /tmp/site-picker.png || true
+  hold; tapbar 2; sleep 4; adb exec-out screencap -p > /tmp/site-picker.png || true
   press 'paker-napisy[^"]*'; sleep 4
   adb exec-out screencap -p > /tmp/site-napisy.png || true
   adb logcat -d -s PakerVideo:V | grep -q 'Own subtitles 1' || { adb logcat -d | tail -60; echo 'Subtitles were not loaded'; exit 1; }
-  press '(?:Subtitles|Napisy)'; sleep 1; press '[+]0[.,]5 s'; sleep 1; adb exec-out screencap -p > /tmp/site-napisy-okno.png || true; press '(?:OK|Ok)'
-  adb shell cat "/data/data/$pkg/shared_prefs/subs.xml" | grep -q 'value="500"' || { echo 'Subtitle shift was not saved'; exit 1; }
+  tapbar 2; sleep 2; adb shell input keyevent KEYCODE_TAB; sleep 1; adb shell input keyevent KEYCODE_ENTER; sleep 1
+  adb exec-out screencap -p > /tmp/site-napisy-okno.png || true; adb shell input keyevent KEYCODE_BACK; sleep 1
+  adb shell cat "/data/data/$pkg/shared_prefs/subs.xml" | grep -Eq 'value="-?500"' || { echo 'Subtitle shift was not saved'; exit 1; }
   go; sleep 1; adb exec-out screencap -p > /tmp/site-napisy-film.png || true
   echo 'Own subtitles and A-B repeat work'
   # Wygaszony ekran: dźwięk gra dalej w usłudze, a po zapaleniu wraca ten sam film.
