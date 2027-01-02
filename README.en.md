@@ -1,5 +1,5 @@
 <!-- PAKER:START -->
-<p align="center"><a href="https://pakersoft.com/?app=video"><img src=".github/readme/baner-en.png" width="100%" alt="All Your Video by Paker – YouTube, Netflix, Twitch and your own files in one app"></a></p>
+<p align="center"><a href="https://pakersoft.com/?app=video"><img src=".github/readme/baner-en.png" width="100%" alt="All Your Video and Music by Paker – YouTube, Netflix, Spotify and your own videos and music in one app"></a></p>
 
 <p align="center"><a href="README.md">🇵🇱 Polski</a> &nbsp;|&nbsp; <b>🇬🇧 English</b></p>
 
@@ -12,9 +12,9 @@
   <a href="https://pakersoft.com/?app=video"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
-# All Your Video by Paker
+# All Your Video and Music by Paker
 
-**YouTube, Netflix, Twitch and your own files in one app.**
+**YouTube, Netflix, Spotify and your own videos and music in one app.**
 
 The local Windows player works offline without signing in. Users choose file associations in Windows settings. Protected discs are not guaranteed; physical CDs/DVDs were not tested in CI. The desktop online mode has switchable ad-request filtering, which does not guarantee removal of all YouTube ads.
 
@@ -42,8 +42,7 @@ Short animated step-by-step guides to watch or read: **[see them all](https://pa
 
 - [Find and watch a video](https://pakersoft.com/pomoc/?app=video&lang=en&g=0)
 - [Netflix and other services](https://pakersoft.com/pomoc/?app=video&lang=en&g=1)
-- [Save a video for later](https://pakersoft.com/pomoc/?app=video&lang=en&g=2)
-- [See your subscriptions](https://pakersoft.com/pomoc/?app=video&lang=en&g=3)
+- [See your subscriptions](https://pakersoft.com/pomoc/?app=video&lang=en&g=2)
 
 ## 💬 Feedback and ideas
 

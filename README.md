@@ -1,5 +1,5 @@
 <!-- PAKER:START -->
-<p align="center"><a href="https://pakersoft.com/?app=video"><img src=".github/readme/baner-pl.png" width="100%" alt="Całe Twoje Wideo by Paker – YouTube, Netflix, CDA i filmy z dysku w jednym programie"></a></p>
+<p align="center"><a href="https://pakersoft.com/?app=video"><img src=".github/readme/baner-pl.png" width="100%" alt="Całe Twoje Wideo i Muzyka by Paker – YouTube, Netflix, Spotify oraz filmy i muzyka z dysku w jednym programie"></a></p>
 
 <p align="center"><b>🇵🇱 Polski</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English</a></p>
 
@@ -12,9 +12,9 @@
   <a href="https://pakersoft.com/?app=video"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
 </p>
 
-# Całe Twoje Wideo by Paker
+# Całe Twoje Wideo i Muzyka by Paker
 
-**YouTube, Netflix, CDA i filmy z dysku w jednym programie.**
+**YouTube, Netflix, Spotify oraz filmy i muzyka z dysku w jednym programie.**
 
 Odtwarzacz lokalny Windows działa bez logowania i internetu. Skojarzenia plików wybiera użytkownik w ustawieniach Windows. Obsługa płyt bez gwarancji odtwarzania zabezpieczonych nośników; fizyczne CD/DVD nie były testowane w CI. W trybie online aplikacja desktopowa ma przełączaną blokadę żądań reklamowych, która nie gwarantuje usunięcia wszystkich reklam YouTube.
 
@@ -42,8 +42,7 @@ Krótkie animowane instrukcje krok po kroku, do obejrzenia albo przeczytania: **
 
 - [Znajdź i obejrzyj film](https://pakersoft.com/pomoc/?app=video&lang=pl&g=0)
 - [Netflix i inne serwisy](https://pakersoft.com/pomoc/?app=video&lang=pl&g=1)
-- [Zapisz film na później](https://pakersoft.com/pomoc/?app=video&lang=pl&g=2)
-- [Zobacz swoje subskrypcje](https://pakersoft.com/pomoc/?app=video&lang=pl&g=3)
+- [Zobacz swoje subskrypcje](https://pakersoft.com/pomoc/?app=video&lang=pl&g=2)
 
 ## 💬 Uwagi i pomysły
 
@@ -65,7 +64,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
   <a href="https://pakersoft.com/?app=iptv"><img src="https://pakersoft.com/banner/iptv.png" width="48" height="48" alt="IPTV by Paker" title="IPTV by Paker"></a>
   <a href="https://pakersoft.com/?app=wifi-scanner"><img src="https://pakersoft.com/banner/wifi-scanner.png" width="48" height="48" alt="Skaner Wi-Fi by Paker" title="Skaner Wi-Fi by Paker"></a>
   <a href="https://pakersoft.com/?app=remote"><img src="https://pakersoft.com/banner/remote.png" width="48" height="48" alt="Pomoc i Dostęp Zdalny by Paker" title="Pomoc i Dostęp Zdalny by Paker"></a>
-  <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="HardCheck by Paker" title="HardCheck by Paker"></a>
+  <a href="https://pakersoft.com/?app=hardcheck"><img src="https://pakersoft.com/banner/hardcheck.png" width="48" height="48" alt="Test Sprzętu by Paker" title="Test Sprzętu by Paker"></a>
   <a href="https://pakersoft.com/?app=qr"><img src="https://pakersoft.com/banner/qr.png" width="48" height="48" alt="QR Skaner i Generator by Paker" title="QR Skaner i Generator by Paker"></a>
 </p>
 <p align="center"><a href="https://pakersoft.com/"><b>Zobacz wszystkie na pakersoft.com</b></a></p>
