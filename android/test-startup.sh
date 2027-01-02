@@ -8,12 +8,9 @@ if [[ -f previous/Video-Android.apk ]]; then
 else
   adb install Video-Android.apk
 fi
-# Druga ikona na telewizorze („Cała Twoja Muzyka”) otwiera ten sam program.
+# Na telewizorze jest jedna ikona programu; muzyka i wideo przełączają się w menu.
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER "$pkg" > /tmp/tv-icons.txt; cat /tmp/tv-icons.txt
-grep -q "MainActivity" /tmp/tv-icons.txt && grep -q "MuzykaActivity" /tmp/tv-icons.txt || { echo 'Television icons missing'; exit 1; }
-adb shell am start -W -a android.intent.action.MAIN -n "$pkg/.MuzykaActivity" | tee /tmp/muzyka.txt; grep -q 'Status: ok' /tmp/muzyka.txt; sleep 3
-adb shell pidof "$pkg" >/dev/null || { adb logcat -d -b crash; echo 'Music icon crashed'; exit 1; }
-adb shell am force-stop "$pkg"
+[[ "$(grep -c "$pkg/" /tmp/tv-icons.txt)" == 1 ]] && grep -q "MainActivity" /tmp/tv-icons.txt || { echo 'There must be exactly one television icon'; exit 1; }
 # Filmy z urządzenia: lista z pamięci telefonu i odtworzenie pliku (obraz z ruchem i dźwięk).
 local_videos() {
   command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }

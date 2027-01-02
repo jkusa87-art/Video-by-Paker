@@ -75,7 +75,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#0F0F0F")
         window.navigationBarColor = Color.parseColor("#0F0F0F")
-        music = musicIcon(intent)
 
         root = FrameLayout(this)
         setContentView(root)
@@ -253,8 +252,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_MAIN && isTv()) {
-            music = musicIcon(intent)
-            if (webAvailable && SecurityPolicy.main(web.url) && (Uri.parse(web.url).getQueryParameter("muzyka") == "1") != music) web.loadUrl(home())
+            if (webAvailable && SecurityPolicy.main(web.url) && Uri.parse(web.url).getQueryParameter("muzyka") == "1") web.loadUrl(home()) // ikona programu zawsze zaczyna od wideo
             return
         }
         wanted(intent)?.let { id ->
@@ -327,12 +325,8 @@ class MainActivity : Activity() {
         } catch (e: Exception) { inPip = false }
     }
 
-    /** Telewizor dostaje własny, prosty ekran. */
-    private fun home() = if (isTv()) "$BASE?tv=1&v=2900" + (if (music) "&muzyka=1" else "") else BASE
-
-    /** Druga ikona na telewizorze, „Cała Twoja Muzyka”: ten sam program, tylko zaczyna od muzyki (.MuzykaActivity w manifeście). */
-    private var music = false
-    private fun musicIcon(i: Intent?) = i?.component?.className?.endsWith(".MuzykaActivity") == true
+    /** Telewizor dostaje własny, prosty ekran; na muzykę przełącza się w jego menu. */
+    private fun home() = if (isTv()) "$BASE?tv=1&v=2900" else BASE
 
     /** Przejście do innego ekranu tego programu to nie wyjście z niego: film nie ucieka wtedy do małego okna, tylko milknie. */
     private fun own(screen: Class<out Activity>) = Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)

@@ -18,7 +18,6 @@
     <string name="site_only_get">%1$s erlaubt keine Wiedergabe in anderen Programmen. Installiere die offizielle App, dann öffnet sie sich von hier.</string>
     <string name="site_open">%1$s öffnen</string>
     <string name="site_get">Bei Google Play laden</string>
-    <string name="music_name">Ihre ganze Musik by Paker</string>
     <string name="widget_empty">Tippen, um ein Video zu wählen</string>
     <string name="widget_about">Aktuelles Video mit Tasten. Wiedergabe öffnet es in einem kleinen Fenster.</string>
     <string name="play_play">Wiedergeben</string>

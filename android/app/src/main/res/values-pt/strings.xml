@@ -18,7 +18,6 @@
     <string name="site_only_get">%1$s não permite ver dentro de outros programas. Instale a aplicação oficial e ela abrirá a partir daqui.</string>
     <string name="site_open">Abrir %1$s</string>
     <string name="site_get">Obter no Google Play</string>
-    <string name="music_name">Toda a sua música by Paker</string>
     <string name="widget_empty">Toque para escolher um vídeo</string>
     <string name="widget_about">Vídeo atual e controlos. A reprodução abre numa janela pequena.</string>
     <string name="play_play">Reproduzir</string>
