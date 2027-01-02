@@ -117,6 +117,7 @@ PY
   adb shell cat "/data/data/$pkg/shared_prefs/subs.xml" | grep -Eq 'value="-?500"' || { echo 'Subtitle shift was not saved'; exit 1; }
   go; sleep 1; adb exec-out screencap -p > /tmp/site-napisy-film.png || true
   echo 'Own subtitles and A-B repeat work'
+  for p in ab napisy napisy-okno napisy-film; do ffmpeg -v error -y -i /tmp/site-$p.png -q:v 6 /tmp/$p.jpg; echo "OBRAZ $p $(base64 -w0 /tmp/$p.jpg)"; done
   # Wygaszony ekran: dźwięk gra dalej w usłudze, a po zapaleniu wraca ten sam film.
   adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" >/dev/null; adb shell pm grant "$pkg" android.permission.READ_MEDIA_VIDEO
   id=$(sed -n 's/.*_id=\([0-9]*\),.*paker-test.*/\1/p' /tmp/media.txt | head -1); film="content://media/external/video/media/$id"
