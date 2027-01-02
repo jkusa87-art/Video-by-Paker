@@ -1,7 +1,7 @@
 {
   "name": "video-by-paker",
-  "version": "2.9.2",
-  "description": "All Your Video by Paker — YouTube, serwisy wideo i własne pliki",
+  "version": "3.0.0",
+  "description": "All Your Video and Music by Paker — YouTube, serwisy wideo i własne pliki",
   "main": "main.js",
   "author": "PakerSoft (https://pakersoft.com)",
   "license": "GPL-3.0",

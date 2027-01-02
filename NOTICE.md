@@ -1,4 +1,4 @@
-# Całe Twoje Wideo by Paker
+# Całe Twoje Wideo i Muzyka by Paker
 
 Copyright © 2026 PakerSoft (pakersoft.com). Licencja GNU GPL v3 (`LICENSE.txt`).
 

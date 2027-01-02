@@ -434,8 +434,8 @@ jobs:
           $common = [Environment]::GetFolderPath('CommonDesktopDirectory')
           $owned = Join-Path $desktop 'Wideo by Paker CI owned.lnk'
           $unrelated = Join-Path $desktop 'Wideo by Paker CI unrelated.lnk'
-          $public = Join-Path $common 'All Your Video by Paker.lnk'
-          if (Test-Path (Join-Path $common 'Video by Paker.lnk')) { throw "Old-name shortcut left after update" }
+          $public = Join-Path $common 'All Your Video and Music by Paker.lnk'
+          foreach ($n in @('Video by Paker.lnk','All Your Video by Paker.lnk')) { if (Test-Path (Join-Path $common $n)) { throw "Old-name shortcut left after update: $n" } }
           $wsh = New-Object -ComObject WScript.Shell
           $link = $wsh.CreateShortcut($owned)
           $link.TargetPath = $registered

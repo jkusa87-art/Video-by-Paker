@@ -11,20 +11,20 @@ internal static class AppName
 {
     private static readonly Dictionary<string, string> Names = new()
     {
-        ["pl"] = "Całe Twoje Wideo by Paker",
-        ["en"] = "All Your Video by Paker",
-        ["de"] = "Alle Ihre Videos by Paker",
-        ["fr"] = "Toutes vos vidéos by Paker",
-        ["es"] = "Todos tus vídeos by Paker",
-        ["it"] = "Tutti i tuoi video by Paker",
-        ["pt"] = "Todos os seus vídeos by Paker",
-        ["nl"] = "Al uw video’s by Paker",
-        ["cs"] = "Všechna vaše videa by Paker",
-        ["sk"] = "Všetky vaše videá by Paker",
-        ["uk"] = "Усі ваші відео by Paker",
-        ["ru"] = "Все ваши видео by Paker",
-        ["tr"] = "Tüm Videolarınız by Paker",
-        ["zh"] = "您的全部视频 by Paker",
+        ["pl"] = "Całe Twoje Wideo i Muzyka by Paker",
+        ["en"] = "All Your Video and Music by Paker",
+        ["de"] = "Ihre ganzen Videos und Musik by Paker",
+        ["fr"] = "Toutes vos vidéos et votre musique by Paker",
+        ["es"] = "Todos tus vídeos y música by Paker",
+        ["it"] = "Tutti i tuoi video e musica by Paker",
+        ["pt"] = "Todos os seus vídeos e música by Paker",
+        ["nl"] = "Al uw video’s en muziek by Paker",
+        ["cs"] = "Všechna vaše videa a hudba by Paker",
+        ["sk"] = "Všetky vaše videá a hudba by Paker",
+        ["uk"] = "Усі ваші відео та музика by Paker",
+        ["ru"] = "Все ваши видео и музыка by Paker",
+        ["tr"] = "Tüm Videolarınız ve Müziğiniz by Paker",
+        ["zh"] = "您的全部视频和音乐 by Paker",
     };
     public static string Title => Names.GetValueOrDefault(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, Names["en"]);
 }
@@ -97,7 +97,7 @@ internal static class Program
                         if (!string.Equals(target, oldTarget, StringComparison.OrdinalIgnoreCase) &&
                             !string.Equals(target, newTarget, StringComparison.OrdinalIgnoreCase)) continue;
                         bool manager = description == "Paker Manager shortcut: video";
-                        bool installer = description is "Video by Paker" or "All Your Video by Paker"; // dawna i obecna nazwa
+                        bool installer = description is "Video by Paker" or "All Your Video by Paker" or "All Your Video and Music by Paker"; // dawna i obecna nazwa
                         if (manager || installer) File.Delete(file);
                     } catch { errors++; }
                     finally { if (shortcut != null && Marshal.IsComObject(shortcut)) Marshal.FinalReleaseComObject(shortcut); }

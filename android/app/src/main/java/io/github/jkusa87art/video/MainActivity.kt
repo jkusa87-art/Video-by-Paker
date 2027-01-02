@@ -41,7 +41,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/** Całe Twoje Wideo by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
+/** Całe Twoje Wideo i Muzyka by Paker – okno wczytuje wersję z jkusa87-art.github.io/wideo/ (jedno źródło dla strony, Windows i Androida).
  *  Filmy odtwarza oficjalny odtwarzacz YouTube. Logowanie Google odbywa się w przeglądarce, a token wraca
  *  adresem paker-video://auth?…; dopasowanie do aktywnego logowania jest wymagane. */
 class MainActivity : Activity() {

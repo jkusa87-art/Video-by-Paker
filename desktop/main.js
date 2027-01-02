@@ -1,4 +1,4 @@
-// Całe Twoje Wideo by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
+// Całe Twoje Wideo i Muzyka by Paker – program na Windows i Linuksa. Okno wczytuje wersję z jkusa87-art.github.io/wideo/
 // (jedno źródło dla strony, Windows i Androida). Logowanie Google odbywa się w przeglądarce systemowej,
 // a token wraca do programu adresem paker-video://auth?…
 const electron = require('electron');

@@ -112,6 +112,9 @@ Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z list
 ## Własne filmy
 Windows: filmy i muzyka z dysku, napisy, DVD-Video i Audio CD. Android: „Filmy z urządzenia” w zakładce „Ty” i w „Serwisach” – pliki z pamięci telefonu, także bez internetu. Program nigdzie ich nie wysyła.
 
+## Muzyka (od 3.0.0)
+Zakładka „Muzyka” łączy YouTube Music, Spotify, TIDAL i pozostałe serwisy muzyczne, otwarty serwis Audius (bez konta) i własne pliki z listami, korektorem i graniem w tle. Listy, ulubione i ustawienia z osobnego programu Cała Twoja Muzyka przechodzą same przy pierwszym wejściu. Na Androidzie jest widżet muzyki.
+
 ## Serwisy
 Widok „Serwisy” otwiera Twitch, Vimeo, Dailymotion, PeerTube, Archive.org, TVP VOD, CDA, Player.pl, Netflix, HBO Max, Disney+ i Prime Video w osobnym oknie programu z własną, zapamiętaną sesją logowania (na komputerze osobna sesja na serwis, na Androidzie wspólne ciasteczka okien serwisów). Na Windows Netflix, HBO Max, Disney+ i Prime Video otwierają się w oknie Microsoft Edge, bo do odtwarzania w oknie programu potrzebny jest podpis VMP wydania.
 
