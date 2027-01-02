@@ -23,14 +23,27 @@ internal object Subs {
         if (at(0) == 0xFF && at(1) == 0xFE) return String(raw, 2, raw.size - 2, Charsets.UTF_16LE)
         if (at(0) == 0xFE && at(1) == 0xFF) return String(raw, 2, raw.size - 2, Charsets.UTF_16BE)
         try { return Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw)).toString() } catch (_: CharacterCodingException) { /* starszy plik */ }
-        val name = when (lang) {
-            "pl", "cs", "sk" -> if (iso(raw, lang)) "ISO-8859-2" else "windows-1250"
+        val name = when (val l = guess(raw, lang)) {
+            "pl", "cs", "sk" -> if (iso(raw, l)) "ISO-8859-2" else "windows-1250"
             "ru", "uk" -> "windows-1251"
             "tr" -> "windows-1254"
             "zh" -> "GB18030"
             else -> "windows-1252"
         }
         return String(raw, try { Charset.forName(name) } catch (_: Exception) { Charsets.ISO_8859_1 })
+    }
+
+    /** Plik bywa w innym języku niż telefon: „ł”, „ą” i „ż” zaraz po zwykłej literze znaczą polski, a przewaga znaków spoza ASCII cyrylicę. */
+    private fun guess(raw: ByteArray, lang: String): String {
+        if (lang == "cs" || lang == "sk" || lang == "zh") return lang
+        var polish = 0; var plain = 0; var high = 0; var before = 0
+        for (b in raw) {
+            val v = b.toInt() and 255; val letter = before in 65..90 || before in 97..122
+            if (v in 65..90 || v in 97..122) plain++ else if (v >= 0xC0) high++
+            if (letter && (v == 0xB3 || v == 0xB9 || v == 0xB1 || v == 0xBF)) polish++
+            before = v
+        }
+        return if (high > plain * 2) (if (lang == "uk") "uk" else "ru") else if (polish > 0) "pl" else lang
     }
 
     /** Polskie „ą”, „ś”, „ź” i czeskie „š”, „ť”, „ž” leżą w ISO-8859-2 gdzie indziej niż w Windows-1250, który używa też zakresu 80–9F. */

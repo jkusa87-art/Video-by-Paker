@@ -18,6 +18,12 @@ class SubsTest {
         assertEquals("Çağ", Subs.decode("Çağ".toByteArray(Charset.forName("windows-1254")), "tr"))
     }
 
+    @Test fun fileInAnotherLanguageThanThePhone() {
+        for (phone in listOf("en", "de", "uk", "tr")) for (c in listOf("windows-1250", "ISO-8859-2")) assertEquals("$phone $c", pl, Subs.decode(pl.toByteArray(Charset.forName(c)), phone))
+        assertEquals("Привет, мир", Subs.decode("Привет, мир".toByteArray(Charset.forName("windows-1251")), "en"))
+        for (s in listOf("Schöne Grüße, Übung", "Où est le cœur ? Ça va, très bientôt", "¿Dónde está el niño?")) assertEquals(s, Subs.decode(s.toByteArray(Charset.forName("windows-1252")), "en"))
+    }
+
     @Test fun srt() {
         val s = Subs.parse("1\r\n00:00:01,500 --> 00:00:03,000\r\n<font color=\"red\">Raz</font>\r\n<i>dwa</i>\r\n\r\n2\r\n01:00:00,000 --> 01:00:02,000\r\nA < B\r\n", 0.0)
         assertEquals(listOf(SubLine(1500, 3000, "Raz\n<i>dwa</i>"), SubLine(3600000, 3602000, "A &lt; B")), s)
