@@ -83,5 +83,18 @@ was=$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1); wtap mw_ne
 was=$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1); wtap mw_play; quiet || fail 'Widżet nie zatrzymuje muzyki'; sleep 1; shot widzet-pauza
 adb shell "kill -9 \$(pidof $pkg)" || true; sleep 4; wtap mw_play; loud || fail 'Widżet nie wznawia muzyki po zamknięciu programu'
 [[ "$(grep -o 'description=[A-Z][a-z]* utwor' /tmp/ms.txt | head -1)" == "$was" ]] || { grep description /tmp/ms.txt; fail "Po wznowieniu gra inny utwór niż $was"; }; echo 'Widżet muzyki: OK'
+# 6. brak pamięci: system zamyka silnik stron, a muzyka gra dalej i okno muzyki wraca samo
+adb shell am start -W -n "$mus" --es open mine >/dev/null; sleep 4; session || fail 'Muzyka nie gra przed zamknięciem silnika stron'
+app=$(adb shell pidof "$pkg"); engine=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | tr '\n' ' '); [[ -n "$engine" ]] || fail 'Nie znaleziono silnika stron'
+adb shell kill -9 $engine; sleep 2; session || fail 'Muzyka ucichła po zamknięciu silnika stron'
+[[ "$(adb shell pidof "$pkg")" == "$app" ]] || fail 'Program zamknął się razem z silnikiem stron'
+sleep 5; adb shell am start -W -n "$mus" --es open mine >/dev/null; for n in $(seq 1 10); do sleep 2; dump; spot '^Drugi utwor' >/dev/null && break; done; spot '^Drugi utwor' >/dev/null || fail 'Okno muzyki nie wczytało się od nowa'; echo 'Muzyka gra mimo braku pamięci: OK'
+# 7. film z YouTube i przejście do muzyki: bez małego okna. YouTube bywa niedostępny na serwerach testowych, wtedy tylko informacja
+adb shell input keyevent KEYCODE_MEDIA_PAUSE; adb shell am start -W -n "$pkg/.MainActivity" --es play jNQXAC9IVRw >/dev/null
+film() { adb shell dumpsys media_session | grep -A14 "PakerVideo $pkg" | grep -Eq 'state=(PLAYING\(3\)|3)'; }
+gra=0; for n in $(seq 1 15); do sleep 1; film && { gra=1; break; }; done; dump; p=$(spot '^\|?(Music|Muzyka)\|?$') || p=; shot film
+if [[ $gra == 1 && -n "$p" ]]; then adb shell input tap $p; on 'music.MainActivity'; sleep 2; shot film-muzyka
+  if adb shell dumpsys activity activities | grep -Eiq 'mode=pinned|windowingMode=pinned|mWindowingMode=pinned'; then fail 'Film został w małym oknie po przejściu do muzyki'; fi; echo 'Film nie zostaje w małym oknie: OK'
+else echo "POMINIĘTO: film z YouTube (gra=$gra, przycisk muzyki=${p:-brak})"; fi
 adb logcat -d -b crash > /tmp/c.log; if grep -Fq "Process: $pkg" /tmp/c.log; then cat /tmp/c.log; exit 1; fi
 echo 'Filmy i muzyka w jednym programie: OK'
