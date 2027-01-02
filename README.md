@@ -108,7 +108,7 @@ Program trzyma się [standardu programów Paker](https://jkusa87-art.github.io/S
 Wersja na komputer ma wbudowany silnik blokady reklam (Ghostery Adblocker z listami EasyList/uBlock), który działa w oknie programu razem z odtwarzaczem YouTube. Wersja na Androida ma prosty filtr żądań reklamowych. Skuteczność zależy od YouTube, który zmienia swój kod, więc listy trzeba odświeżać (komputer robi to sam).
 
 ## Własne filmy
-Windows: filmy i muzyka z dysku, napisy, DVD-Video i Audio CD. Android: „Filmy z urządzenia” w zakładce „Ty” i w „Serwisach” – pliki z pamięci telefonu, także bez internetu. Program nigdzie ich nie wysyła.
+Windows: filmy i muzyka z dysku, napisy, DVD-Video i Audio CD. Android: „Filmy z urządzenia” w zakładce „Ty” i w „Serwisach” – pliki z pamięci telefonu, także bez internetu, z własnymi napisami z pliku (SRT, VTT, ASS/SSA, MicroDVD, TMPlayer). Android i Windows: powtarzanie fragmentu A-B. Program nigdzie nie wysyła Twoich plików.
 
 ## Muzyka (od 3.0.0)
 Zakładka „Muzyka” łączy YouTube Music, Spotify, TIDAL i pozostałe serwisy muzyczne, otwarty serwis Audius (bez konta) i własne pliki z listami, korektorem i graniem w tle. Listy, ulubione i ustawienia z osobnego programu Cała Twoja Muzyka przechodzą same przy pierwszym wejściu. Na Androidzie jest widżet muzyki.

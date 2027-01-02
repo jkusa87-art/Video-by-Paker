@@ -94,8 +94,8 @@ for l in open('/tmp/okno.txt', encoding='utf-8', errors='replace'):
     x, y = (up[-1][1], up[-1][2]) if up else (0, 0)
     up.append((d, x + a[0], y + a[1]))
     if m[2] == 'android.widget.Button' and m[3][0] == 'V': found.append((x + (a[0] + a[2]) // 2, y + (a[1] + a[3]) // 2))
-i = int(sys.argv[1]) - 1
-if len(found) > i: print(*found[i])
+# wcześniejsze przyciski (przewijanie o 10 s) należą do samego odtwarzacza
+if len(found) >= 2: print(*found[-2:][int(sys.argv[1]) - 1])
 PY
     )
     [[ -n "$at" ]] || { grep -n 'Button\|DecorView' /tmp/okno.txt | head -20; adb exec-out screencap -p > /tmp/site-press-fail.png || true; echo "No button $1 above the video"; exit 1; }
