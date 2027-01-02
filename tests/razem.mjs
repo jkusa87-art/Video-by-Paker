@@ -14,7 +14,7 @@ const srv = https.createServer({ key: fs.readFileSync(d + '/k'), cert: fs.readFi
     r.setHeader('Content-Type', TYPE[path.extname(f)] || 'application/octet-stream'); return r.end(fs.readFileSync(f));
   }
   if (!/youtube|soundcloud/.test(host)) { r.statusCode = 404; return r.end(); }
-  r.setHeader('Content-Type', 'text/html'); r.end(`<title>${host}</title><body><h1>${host}</h1>`);
+  r.setHeader('Content-Type', 'text/html'); r.end(`<title>${host}</title><body><h1>${host}</h1><a id="nast" target="_blank" href="https://www.youtube.com/watch?v=abcdefghi01&feature=emb_rel_end">następny</a>`);
 });
 await new Promise(r => srv.listen(0, '127.0.0.1', r)); fs.mkdirSync('shots', { recursive: true });
 const env = { ...process.env, XDG_CONFIG_HOME: d + '/conf' }, el = dir ? exe : process.env.ELECTRON, full = !!el, conf = process.platform === 'win32' ? process.env.APPDATA : d + '/conf';
@@ -28,6 +28,10 @@ const shown = async () => (await wins()).filter(x => x.v);
 const v = await find('pakersoft.com/wideo'); await v.waitForSelector('#nav'); await w(1500); if (await v.locator('#fGo').count()) { await w(1500); await v.click('#fGo'); }
 ok('tytuł okna', (await wins())[0].t === 'Całe Twoje Wideo i Muzyka by Paker', await wins()); ok('zakładka Muzyka', await v.locator('.nmz').isVisible());
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 40, y: 30, width: 1100, height: 700 })); await w(500); await v.screenshot({ path: 'shots/filmy.png' });
+// kafelek na końcu filmu w ramce YouTube: program pyta stronę, a nie otwiera przeglądarki
+await v.evaluate(() => { window.__org = window.ytLink; window.__l = []; window.ytLink = u => { __l.push(u); return true; }; const i = document.createElement('iframe'); i.id = 'proba'; i.src = 'https://www.youtube.com/embed/x'; i.style.cssText = 'position:fixed;inset:0;z-index:99999;width:600px;height:300px;background:#fff'; document.body.append(i); });
+await v.frameLocator('#proba').locator('#nast').click(); await w(800);
+ok('film z kafelka zostaje w programie', await v.evaluate(() => typeof __org === 'function' && __l.length === 1 && __l[0].includes('v=abcdefghi01')), await v.evaluate(() => __l)); await v.evaluate(() => { document.querySelector('#proba').remove(); window.ytLink = __org; });
 await v.evaluate(() => localStorage.setItem('paker-theme', 'dark')); await v.dblclick('.nmz'); // podwójne kliknięcie nie może otworzyć okna przed przeniesieniem starych list
 const m = await find('paker-app'); await m.waitForSelector('#tabs'); const y = await find('music.youtube.com'); await w(1500); let s = await shown();
 ok('widać tylko okno muzyki, w tym samym miejscu', s.length === 1 && s[0].u === 'paker-app:' && Math.abs(s[0].b.width - 1100) < 3 && Math.abs(s[0].b.x - 40) < 30, s); ok('YouTube Music na start', !!y);

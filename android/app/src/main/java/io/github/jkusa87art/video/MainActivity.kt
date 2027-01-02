@@ -109,7 +109,7 @@ class MainActivity : Activity() {
                 if (!request.isForMainFrame) return false
                 if (SecurityPolicy.main(u) || u == offlineUrl) return false
                 if (u == "paker-local://open") { if (view.url == offlineUrl) openLocal(); return true }
-                if (request.hasGesture() && SecurityPolicy.https(u) != null) openExternal(u)
+                if (request.hasGesture() && SecurityPolicy.https(u) != null) fromPlayer(u)
                 return true
             }
 
@@ -412,6 +412,15 @@ class MainActivity : Activity() {
     private fun tr(id: Int): String = (texts ?: this).getString(id)
 
     private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+
+    /** Kafelek na końcu filmu w odtwarzaczu YouTube to zwykły link: film otwiera się w programie, a na zewnątrz tylko to, czego program nie pokaże. */
+    private fun fromPlayer(url: String) {
+        if (!SecurityPolicy.site(url, "youtube") && SecurityPolicy.https(url)?.host != "youtu.be") { openExternal(url); return }
+        web.evaluateJavascript("!!(window.ytLink&&window.ytLink(" + org.json.JSONObject.quote(url) + "))") { done ->
+            android.util.Log.i("PakerVideo", "Player link in app: $done")
+            if (done != "true" && !isDestroyed) openExternal(url)
+        }
+    }
 
     private fun openExternal(url: String) {
         val target = SecurityPolicy.https(url) ?: return

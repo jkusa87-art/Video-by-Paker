@@ -309,7 +309,13 @@ function createWindow() {
     mainWindow.loadURL(BASE).catch(() => showOffline('navigation-rejected', epoch));
   }
   // tylko strona programu i odtwarzacz YouTube (w ramce); reszta otwiera się w przeglądarce systemowej
-  win.webContents.setWindowOpenHandler(({ url }) => { if (alive() && S.mainPage(contents.getURL())) external(url); return { action: 'deny' }; });
+  // kafelek na końcu filmu w odtwarzaczu YouTube: film zostaje w programie, na zewnątrz idzie tylko to, czego strona nie pokaże
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!alive() || !S.mainPage(contents.getURL())) return { action: 'deny' };
+    if (S.siteAllowed(url, 'youtube') || S.httpsUrl(url)?.hostname === 'youtu.be') contents.executeJavaScript(`!!(window.ytLink&&window.ytLink(${JSON.stringify(url)}))`, true).then(done => { if (!done) external(url); }, () => external(url));
+    else external(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (e, url) => {
     if (S.mainPage(url)) return;
     e.preventDefault();
