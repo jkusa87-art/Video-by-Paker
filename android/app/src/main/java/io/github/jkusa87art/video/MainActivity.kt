@@ -129,8 +129,9 @@ class MainActivity : Activity() {
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                android.util.Log.e("PakerVideo", "WebView renderer stopped")
-                showStartupProblem()
+                android.util.Log.w("PakerVideo", "WebView renderer stopped, crash=" + detail.didCrash())
+                // brak pamięci (częste w radiu samochodowym i na telewizorze): okno wczytuje się od nowa, najpóźniej po powrocie do programu
+                if (detail.didCrash() && visible) showStartupProblem() else { drop(); gone = true; if (visible) root.post { revive() } }
                 return true
             }
 
@@ -191,15 +192,24 @@ class MainActivity : Activity() {
         PakerWersja.check(this, "video")
     }
 
-    private fun showStartupProblem() {
+    /** System zamknął silnik strony: to okno trzeba zbudować od nowa. */
+    private var gone = false
+    private fun revive() { if (gone && !isFinishing && !isDestroyed) { gone = false; recreate() } }
+
+    private fun drop() {
         webAvailable = false
         loaded = false
         bridgeEnabled = false
+        watching = false
         attempt = null; pendingAuth = null; pageGeneration++
-        root.removeAllViews()
+        root.removeAllViews(); full = null; fullCb = null
         if (::web.isInitialized) {
             try { web.destroy() } catch (_: RuntimeException) {}
         }
+    }
+
+    private fun showStartupProblem() {
+        drop()
         val pl = Locale.getDefault().language == "pl"
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -324,10 +334,13 @@ class MainActivity : Activity() {
     private var music = false
     private fun musicIcon(i: Intent?) = i?.component?.className?.endsWith(".MuzykaActivity") == true
 
+    /** Przejście do innego ekranu tego programu to nie wyjście z niego: film nie ucieka wtedy do małego okna, tylko milknie. */
+    private fun own(screen: Class<out Activity>) = Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
     /** Druga część programu (moduł muzyka): serwisy muzyczne, Audius i własne pliki. [what] to serwis albo „mine”. */
     private fun openMusic(what: String) {
         if (what.isNotEmpty() && !Regex("[a-z]{3,12}").matches(what)) return
-        startActivity(Intent(this, io.github.jkusa87art.music.MainActivity::class.java).apply { if (what.isNotEmpty()) putExtra("open", what) })
+        startActivity(own(io.github.jkusa87art.music.MainActivity::class.java).apply { if (what.isNotEmpty()) putExtra("open", what) })
     }
 
     private fun isTv(): Boolean =
@@ -376,7 +389,7 @@ class MainActivity : Activity() {
         if (webAvailable && !inPip) web.onPause()
     }
 
-    override fun onStart() { super.onStart(); visible = true }
+    override fun onStart() { super.onStart(); visible = true; if (gone) root.post { revive() } }
 
     override fun onResume() {
         super.onResume()
@@ -394,7 +407,7 @@ class MainActivity : Activity() {
     }
 
     /** Filmy z pamięci telefonu – bez internetu i bez logowania. */
-    private fun openLocal() = startActivity(Intent(this, LocalActivity::class.java))
+    private fun openLocal() = startActivity(own(LocalActivity::class.java))
 
     private fun tr(id: Int): String = (texts ?: this).getString(id)
 
@@ -565,7 +578,7 @@ class MainActivity : Activity() {
 
         fun openSite(url: String, id: String) {
             if (!SecurityPolicy.site(url, id)) return
-            runOnUiThread { startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", id)) }
+            runOnUiThread { startActivity(own(SiteActivity::class.java).putExtra("url", url).putExtra("id", id)) }
         }
 
         /** Film, którego autor nie pozwala osadzać: zwykła strona YouTube w oknie programu. */
@@ -577,7 +590,7 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@runOnUiThread
                 web.evaluateJavascript("(()=>{try{return (localStorage.getItem('paker-video-cc')==='true')+','+(parseInt(localStorage.getItem('paker-video-tvq'))||0)}catch(e){return 'false,0'}})()") { r ->
                     val set = (r ?: "").trim('"').split(',')
-                    if (!isDestroyed) startActivity(Intent(this@MainActivity, SiteActivity::class.java).putExtra("url", url).putExtra("id", "youtube").putExtra("cc", set[0] == "true").putExtra("quality", set.getOrNull(1)?.toIntOrNull() ?: 0))
+                    if (!isDestroyed) startActivity(own(SiteActivity::class.java).putExtra("url", url).putExtra("id", "youtube").putExtra("cc", set[0] == "true").putExtra("quality", set.getOrNull(1)?.toIntOrNull() ?: 0))
                 }
             }
         }

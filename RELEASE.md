@@ -1,19 +1,23 @@
-## Całe Twoje Wideo i Muzyka by Paker 3.0.0
+## Całe Twoje Wideo i Muzyka by Paker 3.0.1
 
-Całe Twoje Wideo i Cała Twoja Muzyka to teraz jeden program: Windows, Linux, Android i Android TV. Instaluje się jako aktualizacja Całego Twojego Wideo.
+Poprawki po połączeniu filmów i muzyki w jednym programie.
 
-- Zaczyna się od YouTube. Zakładka „Muzyka” otwiera YouTube Music, pozostałe serwisy muzyczne, Audius (bez konta) i własne pliki.
-- Zakładka „Wideo” wraca do filmów, a własna muzyka i Audius grają dalej. YouTube i YouTube Music wtedy milkną.
-- Android: widżet muzyki na ekran główny z okładką, tytułem i trzema przyciskami. Dodasz go, przytrzymując ikonę programu i wybierając „Dodaj widżet muzyki”. Działa z utworami z telefonu i z Audius.
+- Android: gdy brakuje pamięci (częste w radiu samochodowym i na telewizorze), program nie zamyka się już razem z muzyką, a strona wczytuje się od nowa.
+- Android: przejście do „Muzyka”, do serwisu albo do filmów z urządzenia nie zostawia już filmu w małym oknie.
+- Android: „Spróbuj ponownie” przy serwisie muzycznym działa także wtedy, gdy system zamknął jego stronę.
+- Android: podłączenie pilota, klawiatury albo pada nie przerywa już filmu.
+- Android: film na stronie YouTube otwartej w programie milknie po wyjściu na ekran główny.
+- Windows i Linux: gdy film zaczyna grać, własna muzyka i serwisy muzyczne milkną, a film milknie po przejściu do „Muzyka”.
+- Windows i Linux: dwukrotne kliknięcie „Muzyka” nie otwiera już okna bez list i biblioteki.
 
-Listy, ulubione i ustawienia z programu Cała Twoja Muzyka przechodzą same przy pierwszym wejściu w „Muzyka”. Na Androidzie najpierw zaktualizuj tamten program do 0.7.3 i raz go otwórz, a na komputerze go zamknij. W serwisach na komputerze trzeba zalogować się jeszcze raz.
+## All Your Video and Music by Paker 3.0.1
 
-## All Your Video and Music by Paker 3.0.0
+Fixes after joining videos and music in one app.
 
-All Your Video and All Your Music are now one app: Windows, Linux, Android and Android TV. It installs as an update of All Your Video.
-
-- It starts with YouTube. The “Music” tab opens YouTube Music, the other music services, Audius (no account) and your own files.
-- The “Video” tab goes back to videos while your own music and Audius keep playing. YouTube and YouTube Music go quiet then.
-- Android: a music widget for the home screen with cover, title and three buttons. Add it by holding the app icon and choosing “Add music widget”. It works with songs on your phone and from Audius.
-
-Playlists, favourites and settings from All Your Music move over by themselves the first time you open “Music”. On Android, first update that app to 0.7.3 and open it once; on a computer, close it. On computers you need to sign in to the services again.
+- Android: when memory runs out (common on car radios and TVs), the app no longer closes together with the music, and the page reloads.
+- Android: going to “Music”, a service or videos on the device no longer leaves the video in a small window.
+- Android: “Try again” on a music service also works after the system closed its page.
+- Android: connecting a remote, keyboard or gamepad no longer interrupts the video.
+- Android: a video on the YouTube page opened in the app goes quiet when you leave for the home screen.
+- Windows and Linux: when a video starts playing, your own music and the music services go quiet, and the video goes quiet when you open “Music”.
+- Windows and Linux: double-clicking “Music” no longer opens a window without your playlists and library.

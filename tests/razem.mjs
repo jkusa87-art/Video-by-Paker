@@ -28,7 +28,7 @@ const shown = async () => (await wins()).filter(x => x.v);
 const v = await find('pakersoft.com/wideo'); await v.waitForSelector('#nav'); await w(1500); if (await v.locator('#fGo').count()) { await w(1500); await v.click('#fGo'); }
 ok('tytuł okna', (await wins())[0].t === 'Całe Twoje Wideo i Muzyka by Paker', await wins()); ok('zakładka Muzyka', await v.locator('.nmz').isVisible());
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 40, y: 30, width: 1100, height: 700 })); await w(500); await v.screenshot({ path: 'shots/filmy.png' });
-await v.evaluate(() => localStorage.setItem('paker-theme', 'dark')); await v.click('.nmz');
+await v.evaluate(() => localStorage.setItem('paker-theme', 'dark')); await v.dblclick('.nmz'); // podwójne kliknięcie nie może otworzyć okna przed przeniesieniem starych list
 const m = await find('paker-app'); await m.waitForSelector('#tabs'); const y = await find('music.youtube.com'); await w(1500); let s = await shown();
 ok('widać tylko okno muzyki, w tym samym miejscu', s.length === 1 && s[0].u === 'paker-app:' && Math.abs(s[0].b.width - 1100) < 3 && Math.abs(s[0].b.x - 40) < 30, s); ok('YouTube Music na start', !!y);
 ok('język i wygląd z filmów', await m.evaluate(() => document.documentElement.lang === 'pl' && document.documentElement.dataset.theme === 'dark')); await m.screenshot({ path: 'shots/muzyka.png' });
@@ -36,7 +36,10 @@ if (full) {
   ok('stare listy i ulubione przeniesione', await m.evaluate(() => JSON.parse(localStorage.getItem('mu-lists') || '[]').some(l => l.name === 'Stara lista' && l.ids.length === 2) && JSON.parse(localStorage.getItem('mu-fav') || '[]').length === 1));
   await m.click('[data-k=lst]'); await m.click('[data-a=grp]'); await w(1500); ok('utwory z listy są w bibliotece', await m.locator('#grid .st').count() === 2, await m.locator('#grid .st').count()); await m.screenshot({ path: 'shots/lista.png' });
   await m.locator('.st').first().click(); await w(2500); const t = () => m.evaluate(() => document.querySelector('#a').textContent); const t1 = await t(); ok('utwór gra', t1 !== '0:00', t1);
-  await m.click('[data-a=video]'); await w(2500); s = await shown(); ok('powrót do filmów', s.length === 1 && s[0].u === 'https:', s); ok('własna muzyka gra dalej', await t() !== t1);
+  await m.click('[data-a=video]'); await w(2500); s = await shown(); ok('powrót do filmów', s.length === 1 && s[0].u === 'https:', s); const t2 = await t(); ok('własna muzyka gra dalej', t2 !== t1);
+  const stoi = () => m.evaluate(() => document.querySelector('#player .main').title === 'Odtwórz');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(x => x.webContents.getURL().startsWith('https:')).webContents.executeJavaScript("(()=>{const c=window.testAudio=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.start();return c.resume()})()", true));
+  let cicho = false; for (let i = 0; i < 40 && !cicho; i++) { await w(250); cicho = await stoi(); } ok('film z dźwiękiem zatrzymuje własną muzykę', cicho); await v.evaluate(() => window.testAudio.close());
   await v.click('#serviceTrigger'); await v.click('[data-service=soundcloud]'); const z = await find('soundcloud.com'); await w(800); s = await shown(); ok('serwis wybrany przy filmach', !!z && s.length === 1 && s[0].u === 'paker-app:', s);
   ok('wspólna blokada reklam', await m.evaluate(async () => { await window.paker.setAdblock(false); return (await window.paker.info()).adblock === false; }) && await v.evaluate(async () => await window.paker.getAdblock() === false));
   await v.evaluate(() => window.paker.setAdblock(true));

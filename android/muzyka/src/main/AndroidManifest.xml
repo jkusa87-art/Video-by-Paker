@@ -13,7 +13,7 @@
         <!-- własne zadanie: powrót do filmów nie zamyka muzyki -->
         <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTask" android:theme="@style/PakerOkno"
             android:taskAffinity="io.github.jkusa87art.video.muzyka"
-            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode" />
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|smallestScreenSize|screenLayout|uiMode" />
         <receiver android:name=".MusicWidget" android:exported="false" android:label="@string/mw_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/mw_music" />

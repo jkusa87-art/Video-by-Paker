@@ -136,6 +136,18 @@ PY
   adb logcat -d -b crash > /tmp/video-crash.log
   if grep -Fq "Process: $pkg," /tmp/video-crash.log; then cat /tmp/video-crash.log; exit 1; fi
   echo 'Service windows can be closed'
+  # Brak pamięci: system zamyka silnik stron. Program ma działać dalej, a oba okna mają wczytać się od nowa.
+  adb shell am start -W -n "$activity" >/dev/null; sleep 6; site https://vimeo.com/ vimeo; sleep 4; adb logcat -c
+  was=$(adb shell pidof "$pkg"); engine=$(adb shell ps -A -o PID,NAME | grep -E 'webview.*sandboxed_process' | awk '{print $1}' | tr '\n' ' '); echo "Program $was, silnik stron: $engine"
+  [[ -n "$engine" ]] || { adb shell ps -A | grep -i webview || true; echo 'WebView renderer not found'; exit 1; }
+  adb shell kill -9 $engine; sleep 6; shot silnik
+  adb logcat -d -s PakerVideo:V | tail -5
+  [[ "$(adb shell pidof "$pkg")" == "$was" ]] || { adb logcat -d | grep -iE 'render|paker' | tail -30; echo 'The app closed together with the WebView renderer'; exit 1; }
+  front | grep -q SiteActivity || { front; echo 'Service window did not come back'; exit 1; }
+  adb shell am start -W -n "$activity" >/dev/null; sleep 3; back=0
+  for n in $(seq 1 12); do sleep 2; dump; grep -Eiq 'WebView could not start|Nie można uruchomić komponentu' /tmp/l.xml && break; grep -Eiq 'Trending|Na czasie|Subscriptions|Subskrypcje' /tmp/l.xml && { back=1; break; }; done; shot silnik-filmy
+  [[ $back == 1 ]] || { cat /tmp/l.xml; echo 'The video page did not reload after the renderer stopped'; exit 1; }
+  echo 'The app survives losing the WebView renderer'
 }
 adb logcat -c
 adb shell am force-stop "$pkg"

@@ -183,7 +183,7 @@ function createWindow(what) {
 }
 
 /* ---------- przełączanie z filmami ---------- */
-let ready = false, shared = { lang: '', theme: '' }, moved = '';
+let ready = null, shared = { lang: '', theme: '' }, moved = '';
 // Nowe okno staje dokładnie tam, gdzie było poprzednie.
 function swap(from, to) {
   if (from && !from.isDestroyed()) { if (from.isMaximized()) to.maximize(); else { if (to.isMaximized()) to.unmaximize(); to.setBounds(from.getNormalBounds()); } }
@@ -194,9 +194,11 @@ async function open(what) {
   const id = what === 'mine' || S.service(what) ? what : '';
   if (v.isFullScreen()) v.setFullScreen(false);
   shared = await host.look();
-  if (!ready) { ready = true; await prepare(); }
+  // drugie kliknięcie w trakcie pierwszego otwierania czeka na to samo przygotowanie, inaczej okno powstaje bez biblioteki i starych list
+  try { await (ready = ready || prepare()); } catch (e) { ready = null; throw e; }
+  if (quitting || !host.window()) return;
   if (win) { if (id) send('open', id); } else createWindow(id);
-  swap(v, win);
+  swap(v, win); host.hush();
 }
 /* Powrót do filmów: własne pliki i pozostałe serwisy grają dalej, a YouTube Music milknie, bo nie gra w tle. */
 function video() {
@@ -257,5 +259,5 @@ async function prepare() {
   handle('clearService', async id => { if (!S.service(id)) return false; dropSite(id); await session.fromPartition('persist:music-' + id).clearStorageData(); return true; });
   handle('playing', () => pauseSites());
   handle('mini', on => setMini(on)); handle('video', () => video());
-return { open, window: () => win, front: () => !!win && !win.isDestroyed() && win.isVisible(), show: showWin, quit: () => { quitting = true; if (win && !win.isDestroyed()) win.destroy(); } };
+return { open, hush: () => { send('pause'); pauseSites(); }, window: () => win, front: () => !!win && !win.isDestroyed() && win.isVisible(), show: showWin, quit: () => { quitting = true; if (win && !win.isDestroyed()) win.destroy(); } };
 };

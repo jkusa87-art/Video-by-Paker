@@ -243,6 +243,7 @@ function showYouTube(id, box) {
     wc.session.setPermissionCheckHandler((_wc, permission) => permission === 'fullscreen');
     wc.on('enter-html-full-screen', () => { if (yt !== mine) return; mine.full = true; win.setFullScreen(true); if (process.platform === 'win32') win.setMenuBarVisibility(false); fitYouTube(); });
     wc.on('leave-html-full-screen', () => { if (yt !== mine) return; mine.full = false; win.setFullScreen(false); if (process.platform === 'win32') win.setMenuBarVisibility(true); fitYouTube(); });
+    wc.on('audio-state-changed', e => { if (e.audible && yt === mine && win?.isVisible()) music.hush(); });
     win.contentView.addChildView(view);
     wc.loadURL('https://www.youtube.com/watch?v=' + id).catch(() => {});
   }
@@ -251,6 +252,8 @@ function showYouTube(id, box) {
 
 // Muzyka: druga część programu (muzyka/main.js) we własnym oknie, które zajmuje miejsce okna z filmami.
 const music = require('./muzyka/main.js')({
+  // film na zwykłej stronie YouTube (showYouTube) nie słucha strony programu, więc milknie tutaj
+  hush: () => { if (yt && !yt.view.webContents.isDestroyed()) yt.view.webContents.executeJavaScript("document.querySelectorAll('video').forEach(v=>v.pause())").catch(() => {}); },
   window: () => (!shuttingDown && win && !win.isDestroyed() ? win : null),
   filter: ses => filterSite(ses), fullFilter: ses => { fullSessions.add(ses); syncFull(); },
   adblock: () => adblockEnabled, setAdblock: on => setAdblockState(on),
@@ -285,6 +288,8 @@ function createWindow() {
   mainWindow.on('enter-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(false); });
   mainWindow.on('leave-html-full-screen', () => { if (alive() && process.platform === 'win32') mainWindow.setMenuBarVisibility(true); });
   mainWindow.on('resize', () => fitYouTube());
+  // film zaczyna grać: własna muzyka i serwisy muzyczne milkną, tak jak na Androidzie
+  contents.on('audio-state-changed', e => { if (e.audible && alive() && mainWindow.isVisible()) music.hush(); });
   contents.on('did-start-navigation', d => { if (d.isMainFrame && !d.isSameDocument) hideYouTube(); });
   win.show();
   startupNote('online window shown');

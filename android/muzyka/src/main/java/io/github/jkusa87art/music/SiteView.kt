@@ -45,7 +45,9 @@ class SiteView(private val act: Activity, private val root: FrameLayout, private
         last = cur.takeIf { on }; c.rest = !on
     }
 
-    fun open(id: String) { cur = pages.getOrPut(id) { create(id) }; layout(); tell() }
+    /** Serwis, którego stronę zamknął system (brak pamięci): „Spróbuj ponownie” otwiera go od nowa. */
+    private var lost: String? = null
+    fun open(id: String) { lost = null; cur = pages.getOrPut(id) { create(id) }; layout(); tell() }
 
     private fun create(id: String): Page {
         val w = WebView(act); val p = Page(id, w)
@@ -66,7 +68,7 @@ class SiteView(private val act: Activity, private val root: FrameLayout, private
             override fun onPageFinished(v: WebView, url: String) { p.loading = false; layout(); tell(); if (!tv) pilot(v) }
             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) = tell()
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) { android.util.Log.w("PakerMusic", "Site error " + e.errorCode); p.failed = true; layout(); tell() } }
-            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { remove(p); report(JSONObject().put("id", id).put("failed", true)); return true }
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { val seen = cur === p; remove(p); if (seen) { lost = id; report(JSONObject().put("id", id).put("failed", true)) }; return true }
         }
         w.webChromeClient = object : WebChromeClient() {
             // bez domyślnego szarego obrazka ze strzałką w pustym filmie
@@ -121,7 +123,7 @@ class SiteView(private val act: Activity, private val root: FrameLayout, private
     private fun tell() { val p = cur ?: return; report(JSONObject().put("id", p.id).put("back", p.web.canGoBack()).put("loading", p.loading).put("failed", p.failed)) }
 
     fun nav(a: String) {
-        val p = cur ?: return
+        val p = cur ?: run { if (a == "reload") lost?.let { open(it) }; return }
         when (a) {
             "back" -> if (p.web.canGoBack()) p.web.goBack()
             "reload" -> if (p.failed) p.web.loadUrl(SITES[p.id]!!.first) else p.web.reload()
@@ -129,7 +131,7 @@ class SiteView(private val act: Activity, private val root: FrameLayout, private
         }
     }
 
-    private fun remove(p: Page) { pages.remove(p.id); if (cur === p) cur = null; ball(); root.removeView(p.web); p.web.destroy() }
+    private fun remove(p: Page) { if (cur === p) leaveFull(); pages.remove(p.id); if (cur === p) cur = null; ball(); root.removeView(p.web); p.web.destroy() }
 
     /** Ciasteczka są wspólne dla okien serwisów, więc usuwamy tylko te z adresów tego serwisu. */
     fun clear(id: String) {

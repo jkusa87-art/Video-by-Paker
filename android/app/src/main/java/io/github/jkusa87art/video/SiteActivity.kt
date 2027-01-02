@@ -177,6 +177,13 @@ class SiteActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.webViewClient = object : WebViewClient() {
+            // bez tego brak pamięci na silnik strony zamykał cały program, razem z muzyką w tle
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                android.util.Log.w("PakerVideo", "Site renderer stopped, crash=" + detail.didCrash())
+                view.removeCallbacks(tick); root.removeView(view); film = false
+                if (detail.didCrash()) finish() else { gone = true; if (visible) root.post { revive() } }
+                return true
+            }
             override fun onPageFinished(view: WebView, url: String) { consent(view, id); if (film) filmScript(view) else if (!tv) pilot(view) }
             // Tylko HTTPS danego dostawcy zostaje w oknie; inne domeny otwierane przez użytkownika trafiają do przeglądarki.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -228,8 +235,13 @@ class SiteActivity : Activity() {
         }
     }
 
-    override fun onStart() { super.onStart(); keys?.state(true) }
-    override fun onStop() { keys?.off(); super.onStop() }
+    private var gone = false
+    private var visible = false
+    private fun revive() { if (gone && !isFinishing && !isDestroyed) { gone = false; recreate() } }
+
+    /** YouTube poza ekranem milknie (zasady YouTube nie pozwalają grać w tle); pozostałe serwisy bez zmian. */
+    override fun onStart() { super.onStart(); visible = true; if (gone) { root.post { revive() }; return }; if (keys != null) web.onResume(); keys?.state(true) }
+    override fun onStop() { visible = false; if (keys != null && !gone) web.onPause(); keys?.off(); super.onStop() }
 
     override fun onDestroy() {
         keys?.release(); keys = null
