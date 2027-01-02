@@ -27,4 +27,13 @@
     <string name="play_prev">Předchozí</string>
     <string name="play_channel">Přehrávání</string>
     <string name="widget_add">Přidat widget</string>
+    <string name="subs_title">Titulky</string>
+    <string name="subs_other">Vybrat jiný soubor</string>
+    <string name="subs_remove">Odebrat titulky</string>
+    <string name="subs_shift">Posun titulků: %s s</string>
+    <string name="subs_bad">Titulky z tohoto souboru se nepodařilo načíst.</string>
+    <string name="ab_title">Opakovat úsek od A do B</string>
+    <string name="ab_start">Začátek úseku: %s. Na konci stiskněte znovu.</string>
+    <string name="ab_on">Opakuji %1$s – %2$s</string>
+    <string name="ab_off">Opakování vypnuto</string>
 </resources>

@@ -51,6 +51,11 @@ internal object Local {
         return base.createConfigurationContext(cfg)
     }
 
+    fun picker(type: String): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type)
+    /** Telewizor zwykle nie ma okna wyboru pliku, tylko zaślepkę z komunikatem „Żadna aplikacja nie może obsłużyć tej operacji”. Filmy, także z pendrive’a, są wtedy na liście. */
+    fun canPick(c: Context, type: String) = !c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+        picker(type).resolveActivity(c.packageManager)?.packageName?.contains("stub", true) == false
+
     fun time(ms: Long): String {
         val s = ms / 1000
         return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
@@ -118,7 +123,7 @@ class LocalActivity : Activity() {
         head.addView(TextView(this).apply {
             text = getString(R.string.local_title); textSize = 18f; setTextColor(ink); maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (canPick()) head.addView(button(R.string.local_open, false) { pick() })
+        if (Local.canPick(this, "video/*")) head.addView(button(R.string.local_open, false) { pick() })
         root.addView(head)
 
         search = EditText(this).apply {
@@ -259,13 +264,9 @@ class LocalActivity : Activity() {
     }
 
     // ---- pojedynczy plik wskazany w oknie systemu (nie wymaga uprawnień)
-    private fun picker() = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
-    /** Telewizor zwykle nie ma okna wyboru pliku, tylko zaślepkę z komunikatem „Żadna aplikacja nie może obsłużyć tej operacji”. Filmy, także z pendrive’a, są wtedy na liście. */
-    private fun canPick() = !tv || picker().resolveActivity(packageManager)?.packageName?.contains("stub", true) == false
-
     @Suppress("DEPRECATION")
     private fun pick() {
-        try { startActivityForResult(picker(), PICK) }
+        try { startActivityForResult(Local.picker("video/*"), PICK) }
         catch (_: Exception) { Toast.makeText(this, R.string.no_app, Toast.LENGTH_SHORT).show() }
     }
 

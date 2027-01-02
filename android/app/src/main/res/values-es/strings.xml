@@ -27,4 +27,13 @@
     <string name="play_prev">Anterior</string>
     <string name="play_channel">Reproducción</string>
     <string name="widget_add">Añadir widget</string>
+    <string name="subs_title">Subtítulos</string>
+    <string name="subs_other">Elegir otro archivo</string>
+    <string name="subs_remove">Quitar subtítulos</string>
+    <string name="subs_shift">Desfase de los subtítulos: %s s</string>
+    <string name="subs_bad">No se han podido leer los subtítulos de este archivo.</string>
+    <string name="ab_title">Repetir un fragmento de A a B</string>
+    <string name="ab_start">Inicio del fragmento: %s. Pulsa otra vez al final.</string>
+    <string name="ab_on">Repitiendo %1$s – %2$s</string>
+    <string name="ab_off">Repetición desactivada</string>
 </resources>

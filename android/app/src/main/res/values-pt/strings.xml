@@ -27,4 +27,13 @@
     <string name="play_prev">Anterior</string>
     <string name="play_channel">Reprodução</string>
     <string name="widget_add">Adicionar widget</string>
+    <string name="subs_title">Legendas</string>
+    <string name="subs_other">Escolher outro ficheiro</string>
+    <string name="subs_remove">Remover legendas</string>
+    <string name="subs_shift">Desvio das legendas: %s s</string>
+    <string name="subs_bad">Não foi possível ler as legendas deste ficheiro.</string>
+    <string name="ab_title">Repetir um trecho de A a B</string>
+    <string name="ab_start">Início do trecho: %s. Prima outra vez no fim.</string>
+    <string name="ab_on">A repetir %1$s – %2$s</string>
+    <string name="ab_off">Repetição desligada</string>
 </resources>

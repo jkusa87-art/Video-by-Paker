@@ -27,4 +27,13 @@
     <string name="play_prev">Poprzedni</string>
     <string name="play_channel">Odtwarzanie</string>
     <string name="widget_add">Dodaj widżet</string>
+    <string name="subs_title">Napisy</string>
+    <string name="subs_other">Wybierz inny plik</string>
+    <string name="subs_remove">Usuń napisy</string>
+    <string name="subs_shift">Przesunięcie napisów: %s s</string>
+    <string name="subs_bad">Nie udało się odczytać napisów z tego pliku.</string>
+    <string name="ab_title">Powtarzaj fragment od A do B</string>
+    <string name="ab_start">Początek fragmentu: %s. Naciśnij jeszcze raz na końcu.</string>
+    <string name="ab_on">Powtarzam %1$s – %2$s</string>
+    <string name="ab_off">Powtarzanie wyłączone</string>
 </resources>

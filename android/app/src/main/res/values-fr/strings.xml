@@ -27,4 +27,13 @@
     <string name="play_prev">Précédent</string>
     <string name="play_channel">Lecture</string>
     <string name="widget_add">Ajouter le widget</string>
+    <string name="subs_title">Sous-titres</string>
+    <string name="subs_other">Choisir un autre fichier</string>
+    <string name="subs_remove">Supprimer les sous-titres</string>
+    <string name="subs_shift">Décalage des sous-titres : %s s</string>
+    <string name="subs_bad">Impossible de lire les sous-titres de ce fichier.</string>
+    <string name="ab_title">Répéter un passage de A à B</string>
+    <string name="ab_start">Début du passage : %s. Appuyez de nouveau à la fin.</string>
+    <string name="ab_on">Répétition %1$s – %2$s</string>
+    <string name="ab_off">Répétition désactivée</string>
 </resources>

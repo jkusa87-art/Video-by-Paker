@@ -60,6 +60,40 @@ PY
   widget() { adb shell am start -n "$pkg/.WidgetActivity" --es act "$1" >/dev/null 2>&1; }
   fail() { adb logcat -d -s PakerVideo:V AndroidRuntime:E | tail -60; adb shell dumpsys media_session | grep -A14 "$pkg" | head -40; adb exec-out screencap -p > /tmp/site-fail.png || true; echo "$1"; exit 1; }
   playing() { adb shell dumpsys media_session | grep -A14 "PakerVideo $pkg" | grep -Eq 'state=(PLAYING\(3\)|3)'; }
+  # Własne napisy (stary plik w Windows-1250) i powtarzanie A-B.
+  python3 -I -c "open('/tmp/paker-napisy.srt','wb').write('1\r\n00:00:00,500 --> 00:02:50,000\r\nZażółć gęślą jaźń\r\n'.encode('cp1250'))"
+  adb shell mkdir -p /sdcard/Download; adb push /tmp/paker-napisy.srt /sdcard/Download/paker-napisy.srt >/dev/null
+  adb shell content call --uri content://media/ --method scan_volume --arg external_primary >/dev/null || true
+  press() { # dotyka elementu o podanym tekście
+    local at n
+    for n in 1 2 3 4 5 6; do
+      dump
+      at=$(python3 -I - "$1" <<'PY'
+import re, sys
+m = re.search(r'text="' + sys.argv[1] + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', open('/tmp/l.xml', encoding='utf-8').read())
+if m: a = [int(x) for x in m.groups()]; print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2)
+PY
+      )
+      if [[ -n "$at" ]]; then adb shell input tap $at; return; fi
+      sleep 2
+    done
+    cat /tmp/l.xml; adb exec-out screencap -p > /tmp/site-press-fail.png || true; echo "Not on the screen: $1"; exit 1
+  }
+  hold() { adb shell cmd media_session dispatch pause; sleep 1; }
+  go() { adb shell cmd media_session dispatch play; }
+  hold; adb logcat -c; press 'A–B'; sleep 1; go; sleep 3; hold; press 'A–…'; sleep 1; adb exec-out screencap -p > /tmp/site-ab.png || true; go; sleep 12
+  n=$(adb logcat -d -s PakerVideo:V | grep -c 'Fragment repeats' || true); echo "Repeats: $n"
+  [[ "$n" -ge 2 && "$n" -le 8 ]] || { adb logcat -d -s PakerVideo:V | tail; echo 'A-B repeat does not work'; exit 1; }
+  hold; press 'A–B'; sleep 1; adb logcat -c; go; sleep 5
+  if adb logcat -d -s PakerVideo:V | grep -q 'Fragment repeats'; then echo 'A-B repeat did not turn off'; exit 1; fi
+  hold; press '(?:Subtitles|Napisy)'; sleep 4; adb exec-out screencap -p > /tmp/site-picker.png || true
+  press 'paker-napisy[^"]*'; sleep 4
+  adb exec-out screencap -p > /tmp/site-napisy.png || true
+  adb logcat -d -s PakerVideo:V | grep -q 'Own subtitles 1' || { adb logcat -d | tail -60; echo 'Subtitles were not loaded'; exit 1; }
+  press '(?:Subtitles|Napisy)'; sleep 1; press '[+]0[.,]5 s'; sleep 1; adb exec-out screencap -p > /tmp/site-napisy-okno.png || true; press '(?:OK|Ok)'
+  adb shell cat "/data/data/$pkg/shared_prefs/subs.xml" | grep -q 'value="500"' || { echo 'Subtitle shift was not saved'; exit 1; }
+  go; sleep 1; adb exec-out screencap -p > /tmp/site-napisy-film.png || true
+  echo 'Own subtitles and A-B repeat work'
   # Wygaszony ekran: dźwięk gra dalej w usłudze, a po zapaleniu wraca ten sam film.
   adb shell am force-stop "$pkg"; adb shell pm clear "$pkg" >/dev/null; adb shell pm grant "$pkg" android.permission.READ_MEDIA_VIDEO
   id=$(sed -n 's/.*_id=\([0-9]*\),.*paker-test.*/\1/p' /tmp/media.txt | head -1); film="content://media/external/video/media/$id"

@@ -47,7 +47,7 @@ internal object Playback {
         keys = MediaKeys(app) { key(it) }
         Now.attach(this) { key(it) }
         p.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(m: MediaItem?, reason: Int) { if (player === p) told(m) }
+            override fun onMediaItemTransition(m: MediaItem?, reason: Int) { if (player === p) { single(); told(m) } }
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
                 if (old.mediaItemIndex != new.mediaItemIndex) old.mediaItem?.let { mark(it.mediaId, if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) 0 else old.positionMs, C.TIME_UNSET) }
             }
@@ -72,6 +72,38 @@ internal object Playback {
         return p
     }
 
+    // ---- powtarzanie fragmentu od A do B, także gdy gra sam dźwięk
+    private const val SHORTEST = 500L
+    var from = -1L
+        private set
+    var to = -1L
+        private set
+    private val watch = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (to < 0) return
+            if (p.isPlaying && p.currentPosition >= to) { Log.i("PakerVideo", "Fragment repeats"); p.seekTo(from) }
+            main.postDelayed(this, 50)
+        }
+    }
+
+    /** Kolejne naciśnięcia: początek, koniec, wyłączenie. */
+    fun repeat() {
+        val p = player ?: return
+        if (to >= 0) { single(); return }
+        val now = p.currentPosition
+        if (from < 0) { from = now; return }
+        val a = minOf(from, now)
+        // koniec tuż przed końcem filmu, żeby powrót zdążył przed następnym filmem
+        val end = if (p.duration != C.TIME_UNSET) p.duration - 250 else Long.MAX_VALUE
+        val b = minOf(maxOf(from, now, a + SHORTEST), end)
+        if (b - a < SHORTEST) { single(); return }
+        from = a; to = b
+        main.removeCallbacks(watch); main.post(watch)
+    }
+
+    fun single() { from = -1L; to = -1L; main.removeCallbacks(watch) }
+
     private val idle = Runnable { if (window == null && player?.isPlaying != true) stop() }
 
     private fun told(m: MediaItem?) {
@@ -81,6 +113,15 @@ internal object Playback {
     }
 
     fun key(k: String) { val p = player ?: return; when (k) { "next" -> p.seekToNextMediaItem(); "prev" -> p.seekToPrevious(); "pause" -> p.pause(); else -> p.play() } }
+
+    /** Własne napisy z pliku zastępują te zaszyte w filmie. */
+    var ownSubs = false
+        private set
+    fun ownSubs(on: Boolean) {
+        if (ownSubs == on) return
+        ownSubs = on
+        player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, on).build() }
+    }
 
     private fun picture(on: Boolean) { player?.let { it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !on).build() } }
 
@@ -98,7 +139,7 @@ internal object Playback {
     }
 
     fun stop() {
-        main.removeCallbacks(idle)
+        main.removeCallbacks(idle); single(); ownSubs = false
         val p = player ?: return
         p.currentMediaItem?.let { mark(it.mediaId, p.currentPosition, p.duration) }
         player = null; window = null

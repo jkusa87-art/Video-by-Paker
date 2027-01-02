@@ -27,4 +27,13 @@
     <string name="play_prev">Vorige</string>
     <string name="play_channel">Afspelen</string>
     <string name="widget_add">Widget toevoegen</string>
+    <string name="subs_title">Ondertitels</string>
+    <string name="subs_other">Ander bestand kiezen</string>
+    <string name="subs_remove">Ondertitels verwijderen</string>
+    <string name="subs_shift">Ondertitels verschoven: %s s</string>
+    <string name="subs_bad">De ondertitels in dit bestand konden niet worden gelezen.</string>
+    <string name="ab_title">Fragment van A tot B herhalen</string>
+    <string name="ab_start">Begin van het fragment: %s. Druk nog eens aan het einde.</string>
+    <string name="ab_on">Herhalen %1$s – %2$s</string>
+    <string name="ab_off">Herhalen uit</string>
 </resources>

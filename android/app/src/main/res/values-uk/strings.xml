@@ -27,4 +27,13 @@
     <string name="play_prev">Попереднє</string>
     <string name="play_channel">Відтворення</string>
     <string name="widget_add">Додати віджет</string>
+    <string name="subs_title">Субтитри</string>
+    <string name="subs_other">Вибрати інший файл</string>
+    <string name="subs_remove">Прибрати субтитри</string>
+    <string name="subs_shift">Зсув субтитрів: %s с</string>
+    <string name="subs_bad">Не вдалося прочитати субтитри з цього файлу.</string>
+    <string name="ab_title">Повторювати фрагмент від A до B</string>
+    <string name="ab_start">Початок фрагмента: %s. Натисніть ще раз у кінці.</string>
+    <string name="ab_on">Повторюю %1$s – %2$s</string>
+    <string name="ab_off">Повтор вимкнено</string>
 </resources>

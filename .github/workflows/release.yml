@@ -34,6 +34,7 @@ jobs:
         run: |
           node desktop/test-security.cjs
           node desktop/test-ads.cjs
+          node desktop/test-words.cjs
           cmp desktop/consent.js android/app/src/main/assets/consent.js
           for f in desktop/*.js; do node --check "$f"; done
   desktop-linux:
@@ -218,6 +219,12 @@ jobs:
           if (!$proc.WaitForExit(30000)) { $proc.Kill(); throw "Native window did not close" }
           if ($proc.ExitCode -ne 0) { throw "Native minimize/play/close probe failed: $($proc.ExitCode)" }
           Write-Host "Native minimize continues playback and close exits"
+          foreach ($n in @('audio.wav','film.mp4')) {
+            $proc = Start-Process $exe -ArgumentList @('--smoke-loop', ('"' + (Join-Path $env:RUNNER_TEMP "Paker media tests/$n") + '"')) -PassThru
+            if (!$proc.WaitForExit(50000)) { $proc.Kill(); throw "Repeat test did not end: $n" }
+            if ($proc.ExitCode -ne 0) { throw "A-B repeat failed: $n, exit $($proc.ExitCode)" }
+            Write-Host "A-B repeat passed: $n"
+          }
       - uses: actions/checkout@v4
         with: { repository: jkusa87-art/jkusa87-art.github.io, path: strona, sparse-checkout: wideo }
       - name: Filmy i muzyka w jednym programie
@@ -492,7 +499,7 @@ jobs:
           fi
       - name: Build APK
         working-directory: android
-        run: gradle :muzyka:testReleaseUnitTest assembleRelease --no-daemon
+        run: gradle :app:testReleaseUnitTest :muzyka:testReleaseUnitTest assembleRelease --no-daemon
       - name: Check APK and previous signature
         env:
           GH_TOKEN: ${{ github.token }}

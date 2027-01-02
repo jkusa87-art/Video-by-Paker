@@ -27,4 +27,13 @@
     <string name="play_prev">上一个</string>
     <string name="play_channel">播放</string>
     <string name="widget_add">添加小部件</string>
+    <string name="subs_title">字幕</string>
+    <string name="subs_other">选择其他文件</string>
+    <string name="subs_remove">移除字幕</string>
+    <string name="subs_shift">字幕偏移：%s 秒</string>
+    <string name="subs_bad">无法读取此文件中的字幕。</string>
+    <string name="ab_title">重复播放 A 到 B 片段</string>
+    <string name="ab_start">片段开始：%s。在结尾处再按一次。</string>
+    <string name="ab_on">正在重复 %1$s – %2$s</string>
+    <string name="ab_off">已关闭重复</string>
 </resources>

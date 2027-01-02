@@ -27,4 +27,13 @@
     <string name="play_prev">Previous</string>
     <string name="play_channel">Playback</string>
     <string name="widget_add">Add widget</string>
+    <string name="subs_title">Subtitles</string>
+    <string name="subs_other">Choose another file</string>
+    <string name="subs_remove">Remove subtitles</string>
+    <string name="subs_shift">Subtitle shift: %s s</string>
+    <string name="subs_bad">Could not read subtitles from this file.</string>
+    <string name="ab_title">Repeat a part from A to B</string>
+    <string name="ab_start">Part starts at %s. Press again at the end.</string>
+    <string name="ab_on">Repeating %1$s – %2$s</string>
+    <string name="ab_off">Repeat is off</string>
 </resources>

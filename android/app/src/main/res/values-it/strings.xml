@@ -27,4 +27,13 @@
     <string name="play_prev">Precedente</string>
     <string name="play_channel">Riproduzione</string>
     <string name="widget_add">Aggiungi widget</string>
+    <string name="subs_title">Sottotitoli</string>
+    <string name="subs_other">Scegli un altro file</string>
+    <string name="subs_remove">Rimuovi sottotitoli</string>
+    <string name="subs_shift">Spostamento dei sottotitoli: %s s</string>
+    <string name="subs_bad">Impossibile leggere i sottotitoli da questo file.</string>
+    <string name="ab_title">Ripeti una parte da A a B</string>
+    <string name="ab_start">Inizio della parte: %s. Premi di nuovo alla fine.</string>
+    <string name="ab_on">Ripetizione %1$s – %2$s</string>
+    <string name="ab_off">Ripetizione disattivata</string>
 </resources>

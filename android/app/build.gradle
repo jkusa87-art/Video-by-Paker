@@ -7,8 +7,8 @@ android {
         minSdk 24
         targetSdk 35
         // wersja z tagu wydania (np. v1.0.0 -> 1.0.0 / 10000)
-        versionName((project.findProperty('verName') ?: '3.0.2') as String)
-        versionCode((project.findProperty('verCode') ?: '30002') as Integer)
+        versionName((project.findProperty('verName') ?: '3.1.0') as String)
+        versionCode((project.findProperty('verCode') ?: '30100') as Integer)
     }
     // wspólny klucz rodziny Paker (alias „paker”), w GitHub Actions z sekretów
     signingConfigs {
@@ -31,6 +31,7 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
+    testOptions { unitTests.returnDefaultValues = true }
 }
 dependencies {
     implementation project(':muzyka')
@@ -38,4 +39,5 @@ dependencies {
     // odtwarzacz filmów z urządzenia (Apache 2.0)
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
     implementation 'androidx.media3:media3-ui:1.4.1'
+    testImplementation 'junit:junit:4.13.2'
 }
